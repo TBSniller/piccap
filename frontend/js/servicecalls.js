@@ -173,7 +173,7 @@ function getSettings() {
           document.getElementById('checkSettingsLocalSocket').checked = result['unix-socket'];
           socketCheckChanged(document.getElementById('checkSettingsLocalSocket'));
 
-          if ((result.address || '').includes('/')) {
+          if (result['unix-socket'] && result.address) {
             switch (result.address) {
               case '/tmp/hyperhdr-domain':
                 document.getElementById('selectSettingsSocket').value = 'hyperhdr';

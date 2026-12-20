@@ -137,6 +137,13 @@ test('custom local socket paths survive settings reload and save', () => {
   assert.equal(saved['unix-socket'], true);
 });
 
+test('relative socket paths without a slash survive reload and save', () => {
+  const page = app();
+  page.load({ address: 'custom.sock', 'unix-socket': true });
+  assert.equal(page.element('txtInputSettingsSocketPath').value, 'custom.sock');
+  assert.equal(page.save().address, 'custom.sock');
+});
+
 test('the HyperHDR socket preset remains selectable', () => {
   const page = app();
   page.load({ address: '/tmp/hyperhdr-domain', 'unix-socket': true });
