@@ -1,15 +1,16 @@
 {
   "id": "org.webosbrew.piccap",
-  "version": "0.5.4",
+  "version": "0.6.0",
   "vendor": "Homebrew",
   "type": "web",
   "main": "index.html",
   "title": "PicCap",
-  "appDescription": "Hyperion Sender App - Ambilight for WebOS",
+  "appDescription": "Ambilight for webOS - sends the picture to Hyperion or HyperHDR",
   "icon": "assets/logo_small.png",
   "largeIcon": "assets/logo_big.png",
   "splashBackground": "assets/splash_1080p.png",
   "bgImage": "assets/splash_1080p.png",
   "iconColor": "#000000",
-  "supportGIP": true
+  "supportGIP": true,
+  "disableBackHistoryAPI": true
 }

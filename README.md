@@ -5,8 +5,8 @@
 
 ### PicCap?    
 PicCap is an frontend app, which you can install on your TV, to make TV content capturing as easy as possible. It ships and controls the seperated [hyperion-webos](https://github.com/webosbrew/hyperion-webos) background native service, which uses capture interfaces on your TV based on reverse engineering, proccesses the output and sends as result a low quality image to a receiver like Hyperion's flatbuffer server.  
-On newer TVs there is no official way for capturing DRM-protected content like from Netflix or Amazon. This restriction doesn't take place for content comming from an HDMI input.  
-So currently as a workaround you can play your media using your PC, FireTV-Stick or Chromecast and still enjoy your LEDs.
+On newer TVs protected content like from Netflix or Amazon is captured as a black picture. This restriction doesn't take place for content comming from an HDMI input.  
+For these apps PicCap can use the TV's colour histogram instead, see [Picture source](#picture-source).
 
 ### Hyperion?  
 [hyperion.ng](https://github.com/hyperion-project/hyperion.ng) basicly is a server service, which transforms incomming image data to an LED output. The idea is to have an ambilight like it's known from Philipps TVs.
@@ -41,12 +41,23 @@ luna-send -i -f luna://com.webos.appInstallService/dev/install '{"id":"org.webos
   
 ## How to use
 ### First start  
-Wait a few secounds to let the service elevate root permissions through Homebrew Channel-Service. Check status message in bottom right corner, to see when it's done.
+Wait a few secounds to let the service elevate root permissions through Homebrew Channel-Service. The card on top of the home page shows when it's done.
   
   
 ### Settings 
  - If you use hyperion.ng or HyperHDR loader, you will have to fill `127.0.0.1` as IP address. 
  - Change priority if you have other capture or effect sources for your Hyperion or HyperHDR instance.  
+
+### Picture source
+| Source | What you get |
+| --- | --- |
+| Video | The captured picture. Most detail, black in protected apps |
+| Histogram | Average colours of 16 screen zones, about 15 times per second. Works in protected apps, needs a TV with `libvtcapture` |
+| Automatic | Video, and the histogram for the apps chosen in the settings, or when a video plays but the capture stays black for 10 seconds. The TV shows a short message when the source changes |
+
+LG locks the histogram interface. When you choose a source that needs it, PicCap asks first and then creates the empty file `/var/luna/preferences/vt_devmode`. It may allow other apps with root permissions to capture the screen as well. Settings, Advanced removes it again.
+
+The histogram contains no picture, only how often each colour occurs in a zone. Small objects are therefore not visible in the LEDs.
 
 ### Backends
 We use different libraries to capture TVs content. These are used by hyperion-webos and described [here](https://github.com/webosbrew/hyperion-webos/tree/main#backends).  
@@ -98,6 +109,14 @@ npm run-script build-backend    # Build hyperion-webos + deps only
 # Package IPK-file for TV installation
 npm run-script package
 ```  
+
+On Windows, or without the toolchain, the service can be built with [Zig](https://pypi.org/project/ziglang/). The capture libraries PicCap did not change are taken from the official IPK. `python tools/build_backend.py --help` describes the folder it expects.
+```
+pip install ziglang
+npx webpack
+python tools/build_backend.py --deps /path/to/deps
+python tools/package.py         # also sets the file modes Windows cannot store
+```
 
 ## Other
 

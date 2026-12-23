@@ -1,311 +1,181 @@
 import packageJSON from '../../package.json';
 
-function logIt(message) {
-  const textareaConsoleLog = document.getElementById('textareaConsoleLog');
-  console.log(message);
-  textareaConsoleLog.value += `${message}\n`;
+const views = {
+  service: 'btnNavService',
+  settings: 'btnNavSettings',
+  logs: 'btnNavLogs',
+  about: 'btnNavAbout',
+};
+let currentView = 'service';
+let dialogAction = null;
+let focusBeforeDialog = null;
+let contributorsLoaded = false;
+
+function byId(id) {
+  return document.getElementById(id);
 }
 
-/* eslint-disable func-names */
-window.switchView = function (view) {
-  const service = document.getElementById('service');
-  const settings = document.getElementById('settings');
-  const logs = document.getElementById('logs');
-  const about = document.getElementById('about');
-
-  const btnservice = document.getElementById('btnNavService');
-  const btnsettings = document.getElementById('btnNavSettings');
-  const btnlogs = document.getElementById('btnNavLogs');
-  const btnabout = document.getElementById('btnNavAbout');
-
-  const settingItemsAdv = document.getElementById('settingItemsAdv');
-  const settingItemsNormal = document.getElementById('settingItemsNormal');
-  const btnAdvanced = document.getElementById('btnSettingsAdvanced');
-  switch (view) {
-    case 'service':
-      service.style.display = 'block';
-      btnservice.style.background = 'white';
-      btnservice.style.color = 'black';
-
-      settings.style.display = 'none';
-      btnsettings.style.background = null;
-      btnsettings.style.color = null;
-
-      logs.style.display = 'none';
-      btnlogs.style.background = null;
-      btnlogs.style.color = null;
-
-      about.style.display = 'none';
-      btnabout.style.background = null;
-      btnabout.style.color = null;
-      break;
-    case 'settings':
-      service.style.display = 'none';
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = 'block';
-      btnsettings.style.background = 'white';
-      btnsettings.style.color = 'black';
-
-      logs.style.display = 'none';
-      btnlogs.style.background = null;
-      btnlogs.style.color = null;
-
-      about.style.display = 'none';
-      btnabout.style.background = null;
-      btnabout.style.color = null;
-
-      // Open non advanced page
-      btnAdvanced.style.background = null;
-      btnAdvanced.style.color = null;
-      settingItemsNormal.style.display = 'block';
-      settingItemsAdv.style.display = 'none';
-      break;
-    case 'logs':
-      service.style.display = 'none';
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = 'none';
-      btnsettings.style.background = null;
-      btnsettings.style.color = null;
-
-      logs.style.display = 'block';
-      btnlogs.style.background = 'white';
-      btnlogs.style.color = 'black';
-
-      about.style.display = 'none';
-      btnabout.style.background = null;
-      btnabout.style.color = null;
-      break;
-    case 'about':
-      service.style.display = 'none';
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = 'none';
-      btnsettings.style.background = null;
-      btnsettings.style.color = null;
-
-      logs.style.display = 'none';
-      btnlogs.style.background = null;
-      btnlogs.style.color = null;
-
-      about.style.display = 'block';
-      btnabout.style.background = 'white';
-      btnabout.style.color = 'black';
-      break;
-    default:
-      service.style.display = null;
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = null;
-      logs.style.display = null;
-      about.style.display = null;
-      break;
-  }
-};
-
-window.resolutionChanged = function (elem) {
-  document.getElementById('manualres').style.display = elem.value === 'manual' ? 'inline' : 'none';
-};
-
-window.socketCheckChanged = function (elem) {
-  if (elem.checked === true) {
-    document.getElementById('settingaddressport').style.display = 'none';
-    document.getElementById('settingsocket').style.display = 'flex';
-  } else {
-    document.getElementById('settingaddressport').style.display = 'flex';
-    document.getElementById('settingsocket').style.display = 'none';
-  }
-};
-
-window.socketSelectChanged = function (elem) {
-  document.getElementById('manualsocket').style.display = elem.value === 'manual' ? 'inline' : 'none';
-};
-
-window.toggleAdvanced = function () {
-  const settingItemsAdv = document.getElementById('settingItemsAdv');
-  const settingItemsNormal = document.getElementById('settingItemsNormal');
-  const btnAdvanced = document.getElementById('btnSettingsAdvanced');
-  if (settingItemsNormal.style.display === 'block') {
-    btnAdvanced.style.background = 'white';
-    btnAdvanced.style.color = 'black';
-    settingItemsNormal.style.display = 'none';
-    settingItemsAdv.style.display = 'block';
-  } else {
-    btnAdvanced.style.background = null;
-    btnAdvanced.style.color = null;
-    settingItemsNormal.style.display = 'block';
-    settingItemsAdv.style.display = 'none';
-  }
-};
-
-window.switchLog = function (location) {
-  const divConsoleLog = document.getElementById('consoleLog');
-  const divHyperionLog = document.getElementById('hyperionLog');
-  const btnLogSwitchPicCap = document.getElementById('btnLogSwitchPicCap');
-  const btnLogSwitchHyperion = document.getElementById('btnLogSwitchHyperion');
-
-  if (location === 'hyperion') {
-    divConsoleLog.style.display = 'none';
-    divHyperionLog.style.display = 'block';
-
-    btnLogSwitchHyperion.style.background = 'white';
-    btnLogSwitchHyperion.style.color = 'black';
-    btnLogSwitchPicCap.style.background = null;
-    btnLogSwitchPicCap.style.color = null;
-  } else {
-    divConsoleLog.style.display = 'block';
-    divHyperionLog.style.display = 'none';
-
-    btnLogSwitchPicCap.style.background = 'white';
-    btnLogSwitchPicCap.style.color = 'black';
-    btnLogSwitchHyperion.style.background = null;
-    btnLogSwitchHyperion.style.color = null;
-  }
-};
-
-/* eslint-enable func-names */
-function saveLightMode(color) {
-  logIt(`Saving ${color} as light mode.`);
-  localStorage.setItem('lightMode', color);
-}
-
-/* eslint-disable func-names */
-window.switchLightMode = function (color) {
-  const btnLightBlue = document.getElementById('btnLightBlue');
-  const btnLightDark = document.getElementById('btnLightDark');
-  const btnLightBlack = document.getElementById('btnLightBlack');
-
-  switch (color) {
-    case 'blue':
-      btnLightBlue.style.background = 'white';
-      btnLightBlue.style.color = 'black';
-      btnLightDark.style.background = null;
-      btnLightDark.style.color = null;
-      btnLightBlack.style.background = null;
-      btnLightBlack.style.color = null;
-      document.querySelectorAll('.darkMode, .blackMode').forEach((elem) => elem.classList.add('blueMode'));
-      document.querySelectorAll('.darkMode').forEach((elem) => elem.classList.remove('darkMode'));
-      document.querySelectorAll('.blackMode').forEach((elem) => elem.classList.remove('blackMode'));
-      saveLightMode('blue');
-      break;
-    case 'dark':
-      btnLightBlue.style.background = null;
-      btnLightBlue.style.color = null;
-      btnLightDark.style.background = 'white';
-      btnLightDark.style.color = 'black';
-      btnLightBlack.style.background = null;
-      btnLightBlack.style.color = null;
-      document.querySelectorAll('.blueMode, .blackMode').forEach((elem) => elem.classList.add('darkMode'));
-      document.querySelectorAll('.blueMode').forEach((elem) => elem.classList.remove('blueMode'));
-      document.querySelectorAll('.blackMode').forEach((elem) => elem.classList.remove('blackMode'));
-      saveLightMode('dark');
-      break;
-    case 'black':
-      btnLightBlue.style.background = null;
-      btnLightBlue.style.color = null;
-      btnLightDark.style.background = null;
-      btnLightDark.style.color = null;
-      btnLightBlack.style.background = 'white';
-      btnLightBlack.style.color = 'black';
-      document.querySelectorAll('.blueMode, .darkMode').forEach((elem) => elem.classList.add('blackMode'));
-      document.querySelectorAll('.blueMode').forEach((elem) => elem.classList.remove('blueMode'));
-      document.querySelectorAll('.darkMode').forEach((elem) => elem.classList.remove('darkMode'));
-      saveLightMode('black');
-      break;
-    default:
-      logIt(`${color} not found. Using blue as default.`);
-      /* eslint-disable no-undef */
-      switchLightMode('blue');
-      /* eslint-enable no-undef */
-      break;
-  }
-};
-
-function loadLightMode() {
-  const lightMode = localStorage.getItem('lightMode');
-  /* eslint-disable no-undef */
-  switchLightMode(lightMode);
-  /* eslint-enable no-undef */
+function select(id, selected) {
+  byId(id).classList[selected ? 'add' : 'remove']('selected');
 }
 
 function getJSON(url, callback) {
   const xhr = new XMLHttpRequest();
   xhr.open('GET', url, true);
-  xhr.responseType = 'json';
-
-  xhr.onload = function () {
-    const { status } = xhr;
-
-    if (status === 200) {
-      callback(null, xhr.response);
-    } else {
-      callback(status);
+  xhr.timeout = 8000;
+  xhr.onload = () => {
+    if (xhr.status !== 200) {
+      return;
+    }
+    try {
+      callback(JSON.parse(xhr.responseText));
+    } catch (err) {
+      console.error(err);
     }
   };
-
   xhr.send();
 }
-/* eslint-enable func-names */
 
-function getContributors(owner, repo) {
-  getJSON(`https://api.github.com/repos/${owner}/${repo}/contributors`, (err, data) => {
-    if (err != null) {
-      console.error(err);
-    } else {
-      const resp = data;
-      let div = document.querySelector('.hyperionwebosContributors');
-      if (repo === 'piccap') {
-        div = document.querySelector('.piccapContributors');
-      }
-      const users = resp.map((u) => u.login);
-      const avatars = resp.map((a) => a.avatar_url);
-      let count = 0;
-      let pos = 0;
-      let last = document.createElement('ul');
-      users.forEach((user) => {
-        const lielem = document.createElement('li');
-        lielem.setAttribute('id', `li${user}`);
-        const pelem = document.createElement('p');
-
-        const imgelem = document.createElement('img');
-        imgelem.setAttribute('src', avatars[pos]);
-        pos += 1;
-
-        pelem.appendChild(imgelem);
-        pelem.innerHTML += user;
-
-        lielem.appendChild(pelem);
-
-        if (count >= 3) {
-          const brelem = document.createElement('br');
-          div.appendChild(brelem);
-          last = document.createElement('ul');
-          div.appendChild(last);
-          count = 0;
-        }
-        count += 1;
-
-        last.appendChild(lielem);
-        div.appendChild(last);
-      });
-    }
+function loadContributors() {
+  if (contributorsLoaded) {
+    return;
+  }
+  contributorsLoaded = true;
+  [['tbsniller/piccap', '.piccapContributors'], ['webosbrew/hyperion-webos', '.hyperionwebosContributors']].forEach(([repo, target]) => {
+    getJSON(`https://api.github.com/repos/${repo}/contributors`, (users) => {
+      document.querySelector(target).textContent = `${repo}: ${users.map((user) => user.login).join(', ')}`;
+    });
   });
 }
-getContributors('webosbrew', 'hyperion-webos');
-getContributors('tbsniller', 'piccap');
+
+window.switchView = (view) => {
+  currentView = view;
+  Object.keys(views).forEach((name) => {
+    byId(name).style.display = name === view ? 'block' : 'none';
+    select(views[name], name === view);
+  });
+  if (view === 'about') {
+    loadContributors();
+  }
+};
+
+window.resolutionChanged = (elem) => {
+  byId('manualres').style.display = elem.value === 'manual' ? 'inline' : 'none';
+};
+
+window.socketCheckChanged = (elem) => {
+  byId('settingaddressport').style.display = elem.checked === true ? 'none' : 'flex';
+  byId('settingsocket').style.display = elem.checked === true ? 'flex' : 'none';
+};
+
+window.socketSelectChanged = (elem) => {
+  byId('manualsocket').style.display = elem.value === 'manual' ? 'inline' : 'none';
+};
+
+window.toggleAdvanced = () => {
+  const advanced = byId('settingItemsAdv').style.display === 'none';
+  byId('settingItemsAdv').style.display = advanced ? 'block' : 'none';
+  byId('settingItemsNormal').style.display = advanced ? 'none' : 'block';
+  select('btnSettingsAdvanced', advanced);
+};
+
+window.switchLog = (location) => {
+  const service = location === 'hyperion';
+  byId('consoleLog').style.display = service ? 'none' : 'block';
+  byId('hyperionLog').style.display = service ? 'block' : 'none';
+  select('btnLogSwitchHyperion', service);
+  select('btnLogSwitchPicCap', !service);
+};
+
+window.switchLightMode = (color) => {
+  const theme = ['dark', 'blue', 'black'].indexOf(color) >= 0 ? color : 'dark';
+  document.body.className = `theme-${theme}`;
+  byId('selectTheme').value = theme;
+  localStorage.setItem('lightMode', theme);
+};
+
+window.switchLanguage = (language) => {
+  localStorage.setItem('language', language);
+  window.applyLanguage(language);
+  byId('selectLanguage').value = window.currentLanguage();
+  window.refreshTexts();
+};
+
+function closeDialog() {
+  byId('dialog').style.display = 'none';
+  dialogAction = null;
+  if (focusBeforeDialog) {
+    focusBeforeDialog.focus();
+  }
+}
+
+// Asks before something that cannot simply be undone. The cancel button has the focus.
+window.askUser = (title, text, confirm, action) => {
+  focusBeforeDialog = document.activeElement;
+  dialogAction = action;
+  byId('dialogTitle').textContent = title;
+  byId('dialogText').textContent = text;
+  byId('dialogConfirm').textContent = confirm;
+  byId('dialog').style.display = 'flex';
+  byId('dialogCancel').focus();
+};
+
+const KEY_BACK = 461;
+
+function onKey(event) {
+  const dialogOpen = byId('dialog').style.display !== 'none';
+  if (dialogOpen && event.keyCode >= 37 && event.keyCode <= 40) {
+    // Keep the focus inside, the spatial navigation does not know about dialogs.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    byId(event.keyCode === 37 || event.keyCode === 38 ? 'dialogConfirm' : 'dialogCancel').focus();
+  } else if (event.keyCode === KEY_BACK) {
+    event.preventDefault();
+    if (dialogOpen) {
+      closeDialog();
+    } else if (currentView !== 'service') {
+      window.switchView('service');
+      byId('btnNavService').focus();
+    } else if (window.webOS && window.webOS.platformBack) {
+      window.webOS.platformBack();
+    }
+  }
+}
+
+// The spatial navigation only finds what is on screen, so keep the next rows in sight.
+function showSurroundings(event) {
+  const container = document.querySelector(`#${currentView} .scroll`);
+  if (!container || !container.contains(event.target) || event.target === container) {
+    return;
+  }
+  const outer = container.getBoundingClientRect();
+  const inner = event.target.getBoundingClientRect();
+  const margin = outer.height / 3;
+  if (inner.top < outer.top + margin) {
+    container.scrollTop -= outer.top + margin - inner.top;
+  } else if (inner.bottom > outer.bottom - margin) {
+    container.scrollTop += inner.bottom - (outer.bottom - margin);
+  }
+}
 
 window.addEventListener('load', () => {
-  /* eslint-disable no-undef */
-  switchView('service');
-  switchLog('piccap');
-  loadLightMode();
-  /* eslint-enable no-undef */
+  document.addEventListener('focus', showSurroundings, true);
+  byId('dialogCancel').addEventListener('click', closeDialog);
+  byId('dialogConfirm').addEventListener('click', () => {
+    const action = dialogAction;
+    closeDialog();
+    if (action) {
+      action();
+    }
+  });
+  window.addEventListener('keydown', onKey, true);
 
-  const piccapVersion = packageJSON.version;
-  document.getElementById('txtPicCapVersion').innerHTML = `v${piccapVersion}`;
+  byId('txtPicCapVersion').textContent = packageJSON.version;
+  const systemLanguage = (navigator.language || 'en').slice(0, 2);
+  window.applyLanguage(localStorage.getItem('language') || systemLanguage);
+  byId('selectLanguage').value = window.currentLanguage();
+  window.switchLightMode(localStorage.getItem('lightMode'));
+  window.switchLog('piccap');
+  window.switchView('service');
+  byId('btnServiceToggle').focus();
 });

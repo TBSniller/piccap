@@ -1,0 +1,152 @@
+/* Runs on webOS 3 (Chrome 38): no grid, custom properties, gap or inset here. */
+* { box-sizing: border-box; }
+
+html { font-size: 1.6667vw; } /* 32px on a 1920px screen */
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: "LG Smart UI", "Museo Sans", sans-serif;
+  font-size: .9rem;
+  line-height: 1.4;
+  color: #f1f3f7;
+  background: #11141b;
+}
+
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: 1.5rem; font-weight: 600; line-height: 1.2; }
+h2 { margin: 1.4rem 0 .6rem; font-size: .9rem; font-weight: 600; color: #aab3c5; }
+
+.app { display: flex; height: 100vh; }
+
+/* Buttons and focus: the focus has to be obvious from the sofa. */
+button, input, select, textarea { font: inherit; color: inherit; }
+
+button {
+  padding: .5rem 1.1rem;
+  border: 0;
+  border-radius: .5rem;
+  background: #2a303e;
+  cursor: pointer;
+}
+button.primary { background: #ff8a3d; color: #1c0f05; font-weight: 600; }
+button.selected { background: #f1f3f7; color: #11141b; }
+button:disabled { opacity: .45; }
+
+button:focus, input:focus, select:focus, textarea:focus, .scroll:focus {
+  outline: 0;
+  box-shadow: 0 0 0 .13rem #11141b, 0 0 0 .28rem #fff;
+}
+
+/* Sidebar */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 11.5rem;
+  padding: 1.5rem 1rem;
+  background: #191d27;
+}
+.brand { margin: 0 0 1.5rem .8rem; font-size: 1.5rem; font-weight: 700; }
+.brand span { margin-left: .5rem; font-size: .65rem; font-weight: 400; color: #aab3c5; }
+.nav { margin-bottom: .5rem; padding: .6rem .8rem; background: transparent; text-align: left; }
+.nav.selected { background: #333b4d; color: #fff; }
+.spacer { flex: 1; }
+.message { min-height: 2.2rem; padding: 0 .8rem; font-size: .7rem; color: #aab3c5; }
+
+/* Views */
+main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
+.view { height: 100%; }
+.scroll { height: calc(100vh - 6.4rem); padding: .3rem 1rem 2rem .3rem; overflow-y: auto; }
+#aboutScroll { height: calc(100vh - 3rem); border-radius: .5rem; }
+#aboutScroll p { max-width: 42rem; margin: .9rem 0; }
+
+/* Home */
+.hero {
+  display: flex;
+  align-items: center;
+  padding: 1.5rem 1.8rem;
+  border-left: .4rem solid #6b7488;
+  border-radius: .7rem;
+  background: #212734;
+}
+.hero-text { flex: 1; min-width: 0; padding-right: 1.5rem; }
+.hero-text p { margin-top: .3rem; color: #c3cad8; }
+.hero button { min-width: 9rem; padding: .8rem 1.5rem; }
+.hero[data-state="on"] { border-color: #35c98b; }
+.hero[data-state="warn"] { border-color: #ffc14d; }
+.hero[data-state="error"] { border-color: #ff5d5d; }
+
+.cards { display: flex; margin: 0 -.4rem; }
+.card { flex: 1 1 0; margin: 0 .4rem; padding: 1rem 1.1rem; border: .13rem solid transparent; border-radius: .7rem; background: #212734; text-align: left; }
+.card strong { display: block; margin-bottom: .3rem; font-size: 1.05rem; }
+.card span { display: block; font-size: .75rem; line-height: 1.35; color: #c3cad8; }
+.card.selected { border-color: #ff8a3d; background: #2c2a2f; color: inherit; }
+.hint { min-height: 1.3rem; margin-top: .7rem; font-size: .75rem; color: #ffc14d; }
+
+.facts { display: flex; margin: .5rem -.4rem 0; }
+.facts div { flex: 1 1 0; min-width: 0; margin: 0 .4rem; padding: .8rem 1.1rem; border-radius: .7rem; background: #191d27; }
+.facts dt { font-size: .7rem; color: #aab3c5; }
+.facts dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.row { display: flex; align-items: center; margin-top: 1rem; }
+.row p { flex: 1; padding-right: 1rem; font-size: .8rem; }
+
+/* Settings */
+.toolbar { display: flex; align-items: center; margin: 0 0 1rem .3rem; }
+.toolbar button { margin-right: .7rem; }
+.dirty { font-size: .75rem; color: #ffc14d; }
+.scroll h2:first-child { margin-top: .4rem; }
+
+.fields { display: flex; flex-wrap: wrap; }
+.field { display: inline-block; margin: 0 1rem .8rem 0; vertical-align: top; }
+.field span { display: block; margin-bottom: .2rem; font-size: .7rem; color: #aab3c5; }
+.field input, .field select { width: 13rem; height: 2.1rem; padding: 0 .7rem; border: .06rem solid #485167; border-radius: .4rem; background: #191d27; }
+
+.check { display: flex; align-items: center; width: 100%; max-width: 41rem; margin-bottom: .4rem; padding: .45rem .9rem; border-radius: .5rem; background: #212734; }
+.check span { flex: 1; }
+.checks { display: flex; flex-wrap: wrap; max-width: 42rem; }
+.checks .check { width: 20.2rem; margin-right: .6rem; }
+.check input {
+  position: relative;
+  width: 2.6rem;
+  height: 1.4rem;
+  margin: 0;
+  border-radius: .7rem;
+  background: #485167;
+  -webkit-appearance: none;
+}
+.check input::after {
+  content: "";
+  position: absolute;
+  top: .15rem;
+  left: .15rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: #fff;
+}
+.check input:checked { background: #ff8a3d; }
+.check input:checked::after { left: 1.35rem; }
+
+/* Logs */
+.log { height: calc(100vh - 6.6rem); }
+.log textarea { width: 100%; height: 100%; padding: .8rem; border: 0; border-radius: .5rem; background: #0b0d12; font-family: monospace; font-size: .6rem; resize: none; }
+
+/* Dialog */
+.overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(5, 7, 11, .8); }
+.dialog { width: 34rem; padding: 2rem; border-radius: 1rem; background: #262d3c; }
+.dialog p { margin: 1rem 0 1.6rem; white-space: pre-line; }
+.dialog-buttons button { margin-right: .8rem; }
+
+/* Colours */
+.theme-blue { background: #0c1a33; }
+.theme-blue .sidebar, .theme-blue .facts div, .theme-blue .field input, .theme-blue .field select { background: #122546; }
+.theme-blue .hero, .theme-blue .card, .theme-blue .check { background: #193260; }
+.theme-blue .card.selected { background: #254378; }
+.theme-black { background: #000; }
+.theme-black .sidebar, .theme-black .facts div, .theme-black .field input, .theme-black .field select { background: #0c0d10; }
+.theme-black .hero, .theme-black .card, .theme-black .check { background: #15171c; }
+.theme-black .card.selected { background: #241a14; }
+
+::-webkit-scrollbar { width: .4rem; }
+::-webkit-scrollbar-thumb { border-radius: .2rem; background: #485167; }

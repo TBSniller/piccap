@@ -98,12 +98,11 @@ import './domrect-polyfill';
       }
 
       // Added checkbox checking check
-      if ((e.keyCode === ENTER_KEY_CODE) && ('checkbox'.includes(eventTarget.getAttribute('type')))) {
-        if (eventTarget.checked == true) {
-          eventTarget.checked = false;
-        } else {
-          eventTarget.checked = true;
-        }
+      // A click also fires the change event, setting .checked does not
+      if ((e.keyCode === ENTER_KEY_CODE) && eventTarget && eventTarget.getAttribute('type') === 'checkbox') {
+        e.preventDefault();
+        eventTarget.click();
+        return;
       }
 
       if (!currentKeyMode

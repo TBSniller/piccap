@@ -1,289 +1,405 @@
 require('core-js/stable');
 
+const SERVICE = 'luna://org.webosbrew.piccap.service';
+const HBCHANNEL = 'luna://org.webosbrew.hbchannel.service';
+const UNLOCK_FILE = '/var/luna/preferences/vt_devmode';
+const REQUEST_TIMEOUT = 10000;
+const POLL_INTERVAL = 2000;
+const LOG_LINES = 300;
+
 const availableQuirks = {
   // DILE_VT
-  QUIRK_DILE_VT_CREATE_EX: '0x1',
-  QUIRK_DILE_VT_NO_FREEZE_CAPTURE: '0x2',
-  QUIRK_DILE_VT_DUMP_LOCATION_2: '0x4',
+  QUIRK_DILE_VT_CREATE_EX: 0x1,
+  QUIRK_DILE_VT_NO_FREEZE_CAPTURE: 0x2,
+  QUIRK_DILE_VT_DUMP_LOCATION_2: 0x4,
   // vtCapture
-  QUIRK_VTCAPTURE_FORCE_CAPTURE: '0x100',
+  QUIRK_VTCAPTURE_FORCE_CAPTURE: 0x100,
 };
 
-let isRoot = false;
-let rootingInProgress = false;
+// Apps with protected video. Others can be added on the home page.
+const knownApps = {
+  netflix: 'Netflix',
+  amazon: 'Prime Video',
+  'com.disney.disneyplus-prod': 'Disney+',
+  'com.apple.appletv': 'Apple TV',
+  'com.pplus.webapp.prod-intl': 'Paramount+',
+  'de.sky.skyonline': 'WOW',
+  'com.netrtl.tvnow': 'RTL+',
+  ui30: 'Rakuten TV',
+  'com.lgtvod.app': 'LG Movies & TV',
+};
+const defaultApps = Object.keys(knownApps);
+
+let status = null; // last answer of the service, null while it does not answer
+let settings = null; // last loaded settings
+let histogramApps = defaultApps.slice();
+let failedPolls = 0;
+let rootState = ''; // '', 'trying' or 'failed'
+let logLines = [];
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+function tr(key, values) {
+  return window.translate ? window.translate(key, values) : key;
+}
+
+function setText(id, text) {
+  const elem = byId(id);
+  if (elem.textContent !== text) {
+    elem.textContent = text;
+  }
+}
 
 function logIt(message) {
-  const textareaConsoleLog = document.getElementById('textareaConsoleLog');
   console.log(message);
-  textareaConsoleLog.value += `${message}\n`;
+  logLines.push(`${new Date().toTimeString().slice(0, 8)} ${message}`);
+  logLines = logLines.slice(-LOG_LINES);
+  byId('textareaConsoleLog').value = logLines.join('\n');
 }
 
-function onHBExec(result) {
-  if (result.returnValue === true) {
-    logIt(`HBChannel exec returned. stdout: ${result.stdoutString} stderr: ${result.stderrString}`);
-  } else {
-    logIt(`HBChannel exec failed! Code: ${result.errorCode}`);
+function info(text) {
+  setText('txtInfoState', text);
+}
+
+// One Luna request. Exactly one of the callbacks is called, also if the TV never answers.
+function call(uri, method, parameters, onSuccess, onFailure) {
+  let timer = null;
+  let done = false;
+  const finish = (ok, result) => {
+    if (done) {
+      return;
+    }
+    done = true;
+    if (timer !== null) {
+      window.clearTimeout(timer);
+    }
+    if (ok && result && result.returnValue === true) {
+      onSuccess(result);
+      return;
+    }
+    logIt(`${method} failed: ${JSON.stringify(result)}`);
+    if (onFailure) {
+      onFailure(result || {});
+    }
+  };
+  if (window.setTimeout) {
+    timer = window.setTimeout(() => finish(false, { errorText: 'no answer' }), REQUEST_TIMEOUT);
+  }
+  try {
+    window.webOS.service.request(uri, {
+      method,
+      parameters: parameters || {},
+      onSuccess: (result) => finish(true, result),
+      onFailure: (result) => finish(false, result),
+    });
+  } catch (err) {
+    finish(false, { errorText: String(err) });
   }
 }
 
-function killHyperion() {
-  document.getElementById('txtInfoState').innerHTML = 'Killing service..';
-  logIt('Calling HBChannel exec to kill hyperion-webos');
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.hbchannel.service',
-    {
-      method: 'exec',
-      parameters: {
-        command: 'kill -9 $(pidof hyperion-webos)',
-      },
-      onSuccess: onHBExec,
-      onFailure: onHBExec,
-    },
-  );
-  /* eslint-enable no-undef */
+function exec(command, onSuccess, onFailure) {
+  logIt(`Homebrew Channel: ${command}`);
+  call(HBCHANNEL, 'exec', { command }, onSuccess, onFailure);
 }
 
-function makeServiceRoot() {
-  logIt('Rooting..');
-  document.getElementById('txtInfoState').innerHTML = 'Rooting app and service..';
-  logIt('Calling HBChannel exec to elevate app and service');
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.hbchannel.service',
-    {
-      method: 'exec',
-      parameters: {
-        command: '/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service/elevate-service org.webosbrew.piccap; /media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service/elevate-service org.webosbrew.piccap.service',
-      },
-      onSuccess(result) {
-        onHBExec(result);
+/* ---- Status ---- */
 
-        logIt('Elevation completed - killing service process..');
-        document.getElementById('txtInfoState').innerHTML = 'Killing service..';
-        killHyperion();
-      },
-      onFailure: onHBExec,
-    },
-  );
-  /* eslint-enable no-undef */
-
-  document.getElementById('txtInfoState').innerHTML = 'Finished making root processing';
+function heroState() {
+  if (status === null) {
+    return failedPolls < 3
+      ? ['wait', 'state_connecting', '']
+      : ['error', 'state_no_service', 'state_no_service_text'];
+  }
+  if (!status.elevated) {
+    return ['warn', 'state_no_root', rootState === 'failed' ? 'state_root_failed' : 'state_rooting'];
+  }
+  if (!status.isRunning) {
+    if (status.paused) {
+      return ['wait', 'state_paused', 'state_paused_text'];
+    }
+    return ['wait', 'state_stopped', settings && !settings.address ? 'state_no_address' : 'state_stopped_text'];
+  }
+  if (!status.connected) {
+    return ['warn', 'state_no_receiver', 'state_no_receiver_text'];
+  }
+  if (!status.videoRunning && !status.uiRunning) {
+    return ['warn', 'state_no_picture', 'state_no_picture_text'];
+  }
+  return ['on', 'state_running', 'state_running_text'];
 }
 
-let checkRootStatusIntervalID = null;
-function onCheckRootStatus(result) {
-  if (result.returnValue === true) {
-    if (result.elevated) {
-      logIt('PicCap-Service returned rooted!');
-      document.getElementById('txtInfoState').innerHTML = 'Running as root';
-      isRoot = true;
-      clearInterval(checkRootStatusIntervalID);
-      rootingInProgress = false;
-    } else {
-      if (rootingInProgress === false) {
-        logIt('Rooting not in progress yet.');
-        makeServiceRoot();
-        rootingInProgress = true;
+function modeHint() {
+  if (status === null || !status.captureMode) {
+    return '';
+  }
+  if (!status.histogramSupported) {
+    return 'hint_unsupported';
+  }
+  if (status.captureMode !== 'video' && !status.histogramUnlocked) {
+    return 'hint_locked';
+  }
+  return status.videoFailed ? 'hint_failed' : '';
+}
+
+function showStatus() {
+  const [state, title, text] = heroState();
+  const known = status !== null;
+  const running = known && status.isRunning;
+  byId('hero').setAttribute('data-state', state);
+  setText('txtServiceStatus', tr(title));
+  setText('txtServiceDetail', text ? tr(text) : '');
+  setText('btnServiceToggle', tr(running || (known && status.paused) ? 'stop' : 'start'));
+  byId('btnServiceToggle').disabled = !known || !status.elevated;
+
+  [['auto', 'btnModeAuto'], ['video', 'btnModeVideo'], ['histogram', 'btnModeHistogram']].forEach(([mode, id]) => {
+    byId(id).classList[known && status.captureMode === mode ? 'add' : 'remove']('selected');
+    byId(id).disabled = !known || (mode !== 'video' && !status.histogramSupported);
+  });
+  const hint = modeHint();
+  setText('txtModeHint', hint ? tr(hint) : '');
+
+  setText('txtInfoReceiver', tr(running && status.connected ? 'connected' : 'disconnected'));
+  let source = '–';
+  if (running) {
+    source = tr(status.source === 'histogram' ? 'source_histogram' : 'source_video');
+    source += status.videoRunning ? '' : ` (${tr('waiting')})`;
+  }
+  setText('txtInfoVideo', source);
+  setText('txtInfoUI', tr(running && status.uiRunning ? 'active' : 'off'));
+  setText('txtInfoFPS', running ? Number(status.framerate || 0).toFixed(1) : '–');
+  setText('txtServiceVersion', known ? status.version : '–');
+
+  const app = known ? status.lastApp : '';
+  const offerApp = Boolean(app && status.captureMode === 'auto' && settings);
+  byId('rowLastApp').style.display = offerApp ? 'flex' : 'none';
+  if (offerApp) {
+    setText('txtLastApp', tr('last_app', { app: knownApps[app] || app }));
+    setText('btnLastApp', tr(settings['histogram-apps'].indexOf(app) >= 0 ? 'last_app_remove' : 'last_app_add'));
+  }
+
+  const supported = known && status.histogramSupported;
+  let lockText = 'lock_state_none';
+  if (supported) {
+    lockText = status.histogramUnlocked ? 'lock_state_on' : 'lock_state_off';
+  }
+  setText('txtHistogramLock', tr(lockText, { file: UNLOCK_FILE }));
+  setText('btnHistogramLock', tr(known && status.histogramUnlocked ? 'lock_button_on' : 'lock_button_off'));
+  byId('btnHistogramLock').disabled = !supported;
+}
+
+function getStatus(done) {
+  call(SERVICE, 'status', {}, (result) => {
+    status = result;
+    failedPolls = 0;
+    showStatus();
+    if (done) done();
+  }, () => {
+    failedPolls += 1;
+    status = null;
+    showStatus();
+    if (done) done();
+  });
+}
+
+/* ---- Settings ---- */
+
+function setDirty(dirty) {
+  setText('txtDirty', dirty ? tr('dirty') : '');
+}
+
+function showApps() {
+  const list = byId('listHistogramApps');
+  if (!list.appendChild || !document.createElement) {
+    return;
+  }
+  while (list.firstChild) {
+    list.removeChild(list.firstChild);
+  }
+  const custom = histogramApps.filter((app) => !knownApps[app]);
+  defaultApps.concat(custom).forEach((app) => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const name = document.createElement('span');
+    name.textContent = knownApps[app] || app;
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = histogramApps.indexOf(app) >= 0;
+    box.addEventListener('change', () => {
+      histogramApps = histogramApps.filter((other) => other !== app);
+      if (box.checked) {
+        histogramApps.push(app);
       }
-      logIt('PicCap-Service returned not rooted yet! Will check again soon.');
-      document.getElementById('txtInfoState').innerHTML = 'Not running as root. Service elevation in progress..';
-    }
+    });
+    label.appendChild(name);
+    label.appendChild(box);
+    list.appendChild(label);
+  });
+}
+
+function showSettings(result) {
+  settings = result;
+  settings['histogram-apps'] = result['histogram-apps'] || defaultApps.slice();
+  histogramApps = settings['histogram-apps'].slice();
+  showApps();
+
+  byId('selectSettingsVideoBackend').value = result.novideo === true ? 'disabled' : result.backend || 'auto';
+  byId('selectSettingsGraphicalBackend').value = result.nogui === true ? 'disabled' : result.uibackend || 'auto';
+
+  byId('checkSettingsLocalSocket').checked = result['unix-socket'] === true;
+  window.socketCheckChanged(byId('checkSettingsLocalSocket'));
+  if (result['unix-socket'] && result.address) {
+    const preset = result.address === '/tmp/hyperhdr-domain';
+    byId('selectSettingsSocket').value = preset ? 'hyperhdr' : 'manual';
+    byId('txtInputSettingsSocketPath').value = preset ? '' : result.address;
+    byId('txtInputSettingsAddress').value = '127.0.0.1';
+    window.socketSelectChanged(byId('selectSettingsSocket'));
   } else {
-    logIt(`Getting root-status from PicCap-Service failed! Will try again. Code: ${result.errorCode}`);
-    document.getElementById('txtInfoState').innerHTML = 'PicCap-Service status failed!';
+    byId('txtInputSettingsAddress').value = result.address || '127.0.0.1';
   }
-}
+  byId('txtInputSettingsPort').value = result.port;
+  byId('txtInputSettingsPriority').value = result.priority;
+  byId('txtInputSettingsFPS').value = result.fps;
 
-function checkRoot() {
-  document.getElementById('txtServiceStatus').innerHTML = 'Processing root check';
-  logIt('Starting loop for PicCap-Service to get root-status');
-
-  let firstInterval = true;
-  checkRootStatusIntervalID = window.setInterval(() => {
-    logIt('Calling PicCap-Service to get root-status');
-    document.getElementById('txtInfoState').innerHTML = 'Checking root status';
-    /* eslint-disable no-undef */
-    webOS.service.request(
-      'luna://org.webosbrew.piccap.service',
-      {
-        method: 'status',
-        parameters: {},
-        onSuccess: onCheckRootStatus,
-        onFailure: onCheckRootStatus,
-      },
-    );
-    /* eslint-enable no-undef */
-
-    if (rootingInProgress === false && isRoot === false && firstInterval === false) {
-      logIt('Not rooted and rooting not in progress yet.');
-      makeServiceRoot();
-      rootingInProgress = true;
-    }
-    firstInterval = false;
-  }, 3000);
-}
-
-function getStatus() {
-  document.getElementById('txtInfoState').innerHTML = 'Getting status info..';
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.piccap.service',
-    {
-      method: 'status',
-      parameters: {},
-      onSuccess(result) {
-        if (result.returnValue === true) {
-          document.getElementById('txtServiceVersion').innerHTML = result.version;
-          document.getElementById('txtServiceStatus').innerHTML = result.isRunning ? 'Capturing' : 'Not capturing';
-
-          document.getElementById('txtInfoReceiver').innerHTML = result.connected ? 'Connected' : 'Disconnected';
-          document.getElementById('txtInfoVideo').innerHTML = result.videoRunning ? `Capturing with ${result.videoBackend}` : 'Not capturing';
-          document.getElementById('txtInfoUI').innerHTML = result.uiRunning ? `Capturing with ${result.uiBackend}` : 'Not capturing';
-          document.getElementById('txtInfoFPS').innerHTML = result.framerate.toFixed(2); /* Round to 2 decimal points */
-
-          document.getElementById('txtInfoState').innerHTML = 'Status info refreshed';
-        } else {
-          logIt('Getting status info from PicCap-Service failed! Return value false!');
-          document.getElementById('txtInfoState').innerHTML = 'Getting status info failed!';
-        }
-      },
-      onFailure(result) {
-        logIt(`Getting status info from PicCap-Service failed! Code: ${result.errorCode}`);
-        document.getElementById('txtInfoState').innerHTML = 'Getting status info failed!';
-      },
-    },
+  // Match both dimensions so equal-area images retain their aspect ratio.
+  const resolutionSelect = byId('selectSettingsResolution');
+  const resolution = `${result.width}x${result.height}`;
+  const isPreset = Array.prototype.some.call(
+    resolutionSelect.options,
+    (option) => option.value === resolution,
   );
-  /* eslint-enable no-undef */
+  resolutionSelect.value = isPreset ? resolution : 'manual';
+  byId('txtInputSettingsWidth').value = result.width;
+  byId('txtInputSettingsHeight').value = result.height;
+  window.resolutionChanged(resolutionSelect);
+
+  Object.keys(availableQuirks).forEach((quirk) => {
+    byId(`checkSettings${quirk}`).checked = (result.quirks & availableQuirks[quirk]) !== 0;
+  });
+
+  byId('checkSettingsVSync').checked = result.vsync === true;
+  byId('checkSettingsAutostart').checked = result.autostart === true;
+  byId('checkSettingsNoHDR').checked = result.nohdr === true;
+  byId('checkSettingsNoPowerstate').checked = result.nopowerstate === true;
+  byId('checkSettingsNV12').checked = result.nv12 === true;
+  byId('checkSettingsNotify').checked = result.notify !== false;
+
+  const gain = result['histogram-gain'] || 3;
+  byId('selectSettingsGain').value = ['1', '2', '3', '5'].filter((step) => Number(step) >= gain)[0] || '5';
+  setDirty(false);
 }
 
 function getSettings() {
-  document.getElementById('txtInfoState').innerHTML = 'Loading settings..';
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.piccap.service',
-    {
-      method: 'getSettings',
-      parameters: {},
-      onSuccess(result) {
-        if (result.returnValue === true) {
-          document.getElementById('selectSettingsVideoBackend').value = result.novideo === true ? 'disabled' : result.backend || 'auto';
-          document.getElementById('selectSettingsGraphicalBackend').value = result.nogui === true ? 'disabled' : result.uibackend || 'auto';
-
-          document.getElementById('checkSettingsLocalSocket').checked = result['unix-socket'];
-          socketCheckChanged(document.getElementById('checkSettingsLocalSocket'));
-
-          if (result['unix-socket'] && result.address) {
-            switch (result.address) {
-              case '/tmp/hyperhdr-domain':
-                document.getElementById('selectSettingsSocket').value = 'hyperhdr';
-                break;
-              default:
-                document.getElementById('selectSettingsSocket').value = 'manual';
-                document.getElementById('txtInputSettingsSocketPath').value = result.address;
-            }
-            document.getElementById('txtInputSettingsAddress').value = '127.0.0.1';
-            socketSelectChanged(document.getElementById('selectSettingsSocket'));
-          } else {
-            document.getElementById('txtInputSettingsAddress').value = result.address || '127.0.0.1';
-          }
-
-          document.getElementById('txtInputSettingsPort').value = result.port;
-          document.getElementById('txtInputSettingsPriority').value = result.priority;
-
-          document.getElementById('txtInputSettingsFPS').value = result.fps;
-
-          // Match both dimensions so equal-area images retain their aspect ratio.
-          const resolutionSelect = document.getElementById('selectSettingsResolution');
-          const resolution = `${result.width}x${result.height}`;
-          const isPreset = Array.prototype.some.call(
-            resolutionSelect.options,
-            (option) => option.value === resolution,
-          );
-          resolutionSelect.value = isPreset ? resolution : 'manual';
-          document.getElementById('txtInputSettingsWidth').value = result.width;
-          document.getElementById('txtInputSettingsHeight').value = result.height;
-          resolutionChanged(resolutionSelect);
-
-          Object.keys(availableQuirks).forEach((quirk) => {
-            logIt(`Processing: ${quirk}`);
-            const quirkval = availableQuirks[quirk];
-            /* eslint-disable eqeqeq */
-            document.getElementById(`checkSettings${quirk}`).checked = (result.quirks & quirkval) == quirkval;
-            if ((result.quirks & quirkval) == quirkval) {
-              logIt(`Quirk ${quirk} enabled!`);
-            }
-            /* eslint-enable eqeqeq */
-          });
-
-          document.getElementById('checkSettingsVSync').checked = result.vsync;
-          document.getElementById('checkSettingsAutostart').checked = result.autostart;
-          document.getElementById('checkSettingsNoHDR').checked = result.nohdr;
-          document.getElementById('checkSettingsNoPowerstate').checked = result.nopowerstate;
-          document.getElementById('checkSettingsNV12').checked = result.nv12;
-
-          logIt('Loading settings done!');
-          document.getElementById('txtInfoState').innerHTML = 'Settings loaded';
-        } else {
-          logIt('Getting settings from PicCap-Service failed! Return value false!');
-          document.getElementById('txtInfoState').innerHTML = 'Getting settings failed!';
-        }
-      },
-      onFailure(result) {
-        logIt(`Getting settings from PicCap-Service failed! Code: ${result.errorCode}`);
-        document.getElementById('txtInfoState').innerHTML = 'Getting settings failed!';
-      },
-    },
-  );
-  /* eslint-enable no-undef */
+  call(SERVICE, 'getSettings', {}, showSettings, () => info(tr('load_failed')));
 }
 
-window.restartHyperion = () => {
-  document.getElementById('txtInfoState').innerHTML = 'Killing hyperion.. Will be started again through status loop';
-  killHyperion();
+// Sends a part of the settings; the service keeps the others.
+function saveSettings(config, done) {
+  info(tr('saving'));
+  call(SERVICE, 'setSettings', config, () => {
+    info(tr('saved'));
+    getSettings();
+    getStatus();
+    if (done) done();
+  }, () => info(tr('save_failed')));
+}
+
+function readNumber(id, label, min, max) {
+  const text = String(byId(id).value).trim();
+  const value = Number(text);
+  if (!/^\d+$/.test(text) || value < min || value > max) {
+    throw new Error(tr('invalid', { field: `${tr(label)} (${min}–${max})` }));
+  }
+  return value;
+}
+
+function readAddress() {
+  let address = byId('txtInputSettingsAddress').value;
+  let label = 'address';
+  if (byId('checkSettingsLocalSocket').checked === true) {
+    const manual = byId('selectSettingsSocket').value === 'manual';
+    address = manual ? byId('txtInputSettingsSocketPath').value : '/tmp/hyperhdr-domain';
+    label = 'socket_path';
+  }
+  address = String(address).trim();
+  if (address === '') {
+    throw new Error(tr('invalid', { field: tr(label) }));
+  }
+  return address;
+}
+
+function readSettings() {
+  let quirks = 0;
+  Object.keys(availableQuirks).forEach((quirk) => {
+    if (byId(`checkSettings${quirk}`).checked === true) {
+      quirks |= availableQuirks[quirk];
+    }
+  });
+
+  const resolution = byId('selectSettingsResolution').value;
+  const size = resolution === 'manual'
+    ? [readNumber('txtInputSettingsWidth', 'width', 16, 1920), readNumber('txtInputSettingsHeight', 'height', 16, 1080)]
+    : resolution.split('x').map(Number);
+
+  const video = byId('selectSettingsVideoBackend').value;
+  const menus = byId('selectSettingsGraphicalBackend').value;
+  return {
+    backend: video === 'disabled' ? 'auto' : video,
+    uibackend: menus === 'disabled' ? 'auto' : menus,
+    novideo: video === 'disabled',
+    nogui: menus === 'disabled',
+
+    'unix-socket': byId('checkSettingsLocalSocket').checked === true,
+    address: readAddress(),
+    port: readNumber('txtInputSettingsPort', 'port', 1, 65535),
+    priority: readNumber('txtInputSettingsPriority', 'priority', 0, 254),
+
+    fps: readNumber('txtInputSettingsFPS', 'max_fps', 0, 120),
+    width: size[0],
+    height: size[1],
+    quirks,
+
+    vsync: byId('checkSettingsVSync').checked,
+    autostart: byId('checkSettingsAutostart').checked,
+    nohdr: byId('checkSettingsNoHDR').checked,
+    nopowerstate: byId('checkSettingsNoPowerstate').checked,
+    nv12: byId('checkSettingsNV12').checked,
+
+    'histogram-apps': histogramApps,
+    'histogram-gain': Number(byId('selectSettingsGain').value),
+    notify: byId('checkSettingsNotify').checked,
+    language: window.currentLanguage ? window.currentLanguage() : 'en',
+  };
+}
+
+window.serviceReload = getSettings;
+
+window.serviceSaveSettings = () => {
+  let config;
+  try {
+    config = readSettings();
+  } catch (err) {
+    setText('txtDirty', err.message);
+    return;
+  }
+  logIt(`Settings: ${JSON.stringify(config)}`);
+  saveSettings(config);
 };
 
-function saveSettings(config) {
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.piccap.service',
-    {
-      method: 'setSettings',
-      parameters: config,
-      onSuccess(result) {
-        if (result.returnValue === true) {
-          logIt('Saving settings success!');
-          document.getElementById('txtInfoState').innerHTML = 'Save settings success!';
-          getSettings();
-        } else {
-          logIt('Save settings for PicCap-Service failed! Return value false!');
-          document.getElementById('txtInfoState').innerHTML = 'Save settings failed!';
-        }
-      },
-      onFailure(result) {
-        logIt(`Save settings for PicCap-Service failed! Code: ${result.errorCode}`);
-        document.getElementById('txtInfoState').innerHTML = 'Sace settings failed!';
-      },
-    },
-  );
-  /* eslint-enable no-undef */
-}
-
 window.serviceResetSettings = () => {
-  document.getElementById('txtInfoState').innerHTML = 'Loading default settings..';
-  const config = {
+  window.askUser(tr('reset_title'), tr('reset_text'), tr('reset'), () => saveSettings({
     backend: 'auto',
     uibackend: 'auto',
-
     novideo: false,
     nogui: false,
 
+    'unix-socket': false,
     address: '',
     port: 19400,
     priority: 150,
 
-    fps: 0,
-
+    fps: 30,
     width: 320,
     height: 180,
     quirks: 0,
@@ -291,246 +407,168 @@ window.serviceResetSettings = () => {
     vsync: true,
     autostart: false,
     nv12: false,
-  };
-  logIt(config);
+    nohdr: false,
+    nopowerstate: false,
 
-  document.getElementById('txtInfoState').innerHTML = 'Sending default settings..';
-  saveSettings(config);
+    'capture-mode': 'video',
+    'histogram-apps': defaultApps,
+    'histogram-gain': 3,
+    notify: true,
+  }));
 };
 
-window.serviceSaveSettings = () => {
-  document.getElementById('txtInfoState').innerHTML = 'Collecting settings..';
+/* ---- Picture source ---- */
 
-  let quirkcalc = 0;
-  Object.keys(availableQuirks).forEach((quirk) => {
-    logIt(`Processing quirk: ${quirk}`);
-    const quirkval = availableQuirks[quirk];
-    logIt(`Quirk val: ${quirkval}`);
-    if (document.getElementById(`checkSettings${quirk}`).checked === true) {
-      quirkcalc |= quirkval;
-      logIt(`Quirkcalc: ${quirkcalc}`);
-    }
+function setHistogramLock(unlocked, done) {
+  call(SERVICE, 'setHistogramLock', { unlocked }, () => {
+    getStatus();
+    if (done) done();
+  }, (result) => {
+    window.askUser(tr('unlock_title'), tr('unlock_failed', { error: result.errorText || result.errorCode }), 'OK', null);
+    getStatus();
   });
-
-  let width;
-  let height;
-  switch (document.getElementById('selectSettingsResolution').value) {
-    case '320x180':
-      width = 320;
-      height = 180;
-      break;
-    case '256x144':
-      width = 256;
-      height = 144;
-      break;
-    case '192x108':
-      width = 192;
-      height = 108;
-      break;
-    case '128x78':
-      width = 128;
-      height = 78;
-      break;
-    case 'manual':
-      width = parseInt(document.getElementById('txtInputSettingsWidth').value, 10);
-      height = parseInt(document.getElementById('txtInputSettingsHeight').value, 10);
-      break;
-    default:
-      width = 320;
-      height = 180;
-      break;
-  }
-
-  let address;
-  if (document.getElementById('checkSettingsLocalSocket').checked === true) {
-    switch (document.getElementById('selectSettingsSocket').value) {
-      case 'hyperhdr':
-        address = '/tmp/hyperhdr-domain';
-        break;
-      case 'manual':
-        address = document.getElementById('txtInputSettingsSocketPath').value;
-        break;
-      default:
-        address = undefined;
-        logIt('Address wasnt found!');
-        break;
-    }
-  } else {
-    address = document.getElementById('txtInputSettingsAddress').value;
-  }
-
-  const config = {
-    backend: document.getElementById('selectSettingsVideoBackend').value === 'disabled' ? 'auto' : document.getElementById('selectSettingsVideoBackend').value,
-    uibackend: document.getElementById('selectSettingsGraphicalBackend').value === 'disabled' ? 'auto' : document.getElementById('selectSettingsGraphicalBackend').value,
-
-    novideo: document.getElementById('selectSettingsVideoBackend').value === 'disabled',
-    nogui: document.getElementById('selectSettingsGraphicalBackend').value === 'disabled',
-
-    'unix-socket': document.getElementById('checkSettingsLocalSocket').checked,
-    address,
-    port: parseInt(document.getElementById('txtInputSettingsPort').value, 10) || undefined,
-    priority: parseInt(document.getElementById('txtInputSettingsPriority').value, 10) || undefined,
-
-    fps: parseInt(document.getElementById('txtInputSettingsFPS').value, 10) || 0,
-
-    width: width || undefined,
-    height: height || undefined,
-    quirks: quirkcalc,
-
-    vsync: document.getElementById('checkSettingsVSync').checked,
-    autostart: document.getElementById('checkSettingsAutostart').checked,
-    nohdr: document.getElementById('checkSettingsNoHDR').checked,
-    nopowerstate: document.getElementById('checkSettingsNoPowerstate').checked,
-    nv12: document.getElementById('checkSettingsNV12').checked,
-  };
-
-  logIt(`Config: ${JSON.stringify(config)}`);
-
-  document.getElementById('txtInfoState').innerHTML = 'Sending settings..';
-  saveSettings(config);
-};
-
-window.reloadHyperionLog = () => {
-  logIt('Calling HBCHannel to get latest 200 hyperion-webos log lines.');
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.hbchannel.service',
-    {
-      method: 'exec',
-      parameters: {
-        command: 'grep hyperion-webos /var/log/messages | tail -n200',
-      },
-      onSuccess(result) {
-        onHBExec(result);
-        const textareaHyperionLog = document.getElementById('textareaHyperionLog');
-        textareaHyperionLog.value += `${result.stdoutString}\r\n`;
-      },
-      onFailure: onHBExec,
-    },
-  );
-  /* eslint-enable no-undef */
-};
-
-// Using this function to setup logging for now.
-// Future start/stop of currently not implemented hyperion-webos log method.
-window.startStopLogging = () => {
-  logIt('Setup logging using HBChannel');
-  document.getElementById('txtInfoState').innerHTML = 'Calling HBChannel for log setup';
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.hbchannel.service',
-    {
-      method: 'exec',
-      parameters: {
-        command: '/media/developer/apps/usr/palm/services/org.webosbrew.piccap.service/setuplegacylogging.sh',
-      },
-      onSuccess: onHBExec,
-      onFailure: onHBExec,
-    },
-  );
-  /* eslint-enable no-undef */
-/*
-  // Future Stuff
-  const btnLogStartStop = document.getElementById('btnLogStartStop');
-  if (!loggingStarted) {
-    loggingStarted = true;
-    btnLogStartStop.innerHTML = 'Stop logging';
-  } else {
-    loggingStarted = false;
-    btnLogStartStop.innerHTML = 'Start logging';
-  } */
-};
-
-function onServiceCallback(result) {
-  if (result.returnValue === true) {
-    logIt('Servicecall returned successfully.');
-    document.getElementById('txtInfoState').innerHTML = 'Servicecall success!';
-  } else {
-    logIt(`Servicecall failed! Code: ${result.errorCode}`);
-    document.getElementById('txtInfoState').innerHTML = 'Servicecall failed!';
-  }
 }
 
-window.serviceStart = () => {
-  logIt('Start clicked');
-  try {
-    document.getElementById('txtServiceStatus').innerHTML = 'Starting service...';
-    document.getElementById('txtInfoState').innerHTML = 'Sending start command';
-    /* eslint-disable no-undef */
-    webOS.service.request(
-      'luna://org.webosbrew.piccap.service',
-      {
-        method: 'start',
-        parameters: {},
-        onSuccess: onServiceCallback,
-        onFailure: onServiceCallback,
-      },
-    );
-    /* eslint-enable no-undef */
-  } catch (err) {
-    document.getElementById('txtServiceStatus').innerHTML = `Failed: ${JSON.stringify(err)}`;
+function askToUnlock(done) {
+  window.askUser(
+    tr('unlock_title'),
+    tr('unlock_text', { file: UNLOCK_FILE }),
+    tr('unlock_confirm'),
+    () => setHistogramLock(true, done),
+  );
+}
+
+window.chooseMode = (mode) => {
+  if (status === null) {
+    return;
   }
-  document.getElementById('txtInfoState').innerHTML = 'Start command send';
+  const apply = () => saveSettings({
+    'capture-mode': mode,
+    language: window.currentLanguage ? window.currentLanguage() : 'en',
+  });
+  if (mode === 'video' || status.histogramUnlocked) {
+    apply();
+  } else {
+    askToUnlock(apply);
+  }
 };
 
-window.serviceStop = () => {
-  logIt('Stop clicked');
-  try {
-    document.getElementById('txtServiceStatus').innerHTML = 'Stopping service...';
-    document.getElementById('txtInfoState').innerHTML = 'Sending stop command';
-    /* eslint-disable no-undef */
-    webOS.service.request(
-      'luna://org.webosbrew.piccap.service',
-      {
-        method: 'stop',
-        parameters: {},
-        onSuccess: onServiceCallback,
-        onFailure: onServiceCallback,
-      },
-    );
-    /* eslint-enable no-undef */
-  } catch (err) {
-    document.getElementById('txtServiceStatus').innerHTML = `Failed: ${JSON.stringify(err)}`;
+window.toggleHistogramLock = () => {
+  if (status === null) {
+    return;
   }
-  document.getElementById('txtInfoState').innerHTML = 'Stop command send';
+  if (!status.histogramUnlocked) {
+    askToUnlock();
+    return;
+  }
+  window.askUser(
+    tr('lock_title_dialog'),
+    tr('lock_text', { file: UNLOCK_FILE }),
+    tr('lock_confirm'),
+    () => setHistogramLock(false),
+  );
 };
 
-window.serviceReload = () => {
-  logIt('Reload clicked');
-  getSettings();
+window.toggleLastApp = () => {
+  const app = status && status.lastApp;
+  if (!app || !settings) {
+    return;
+  }
+  const apps = settings['histogram-apps'];
+  saveSettings({
+    'histogram-apps': apps.indexOf(app) >= 0 ? apps.filter((other) => other !== app) : apps.concat(app),
+  });
 };
+
+/* ---- Service ---- */
+
+window.serviceToggle = () => {
+  if (status === null) {
+    return;
+  }
+  const stop = status.isRunning || status.paused;
+  call(SERVICE, stop ? 'stop' : 'start', {}, () => {
+    info('');
+    getStatus();
+  }, () => {
+    info(tr('command_failed'));
+    getStatus();
+  });
+};
+
+window.restartHyperion = () => {
+  status = null;
+  showStatus();
+  // Luna starts the service again with the next status request.
+  exec('kill $(pidof hyperion-webos); sleep 2; kill -9 $(pidof hyperion-webos); true', () => getStatus(), () => getStatus());
+};
+
+function makeServiceRoot() {
+  rootState = 'trying';
+  const elevate = '/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service/elevate-service';
+  exec(`${elevate} org.webosbrew.piccap; ${elevate} org.webosbrew.piccap.service`, () => {
+    exec('kill -9 $(pidof hyperion-webos); true', () => {}, () => {});
+  }, () => {
+    rootState = 'failed';
+    showStatus();
+  });
+}
 
 window.tvReboot = () => {
-  logIt('Trying to reboot TV using HBChannel..');
-  document.getElementById('txtInfoState').innerHTML = 'Rebooting TV..';
-  /* eslint-disable no-undef */
-  webOS.service.request(
-    'luna://org.webosbrew.hbchannel.service',
-    {
-      method: 'reboot',
-      parameters: {},
-      onSuccess: onServiceCallback,
-      onFailure: onServiceCallback,
-    },
-  );
-  /* eslint-enable no-undef */
+  window.askUser(tr('reboot_title'), tr('reboot_text'), tr('reboot'), () => {
+    call(HBCHANNEL, 'reboot', {}, () => {}, () => info(tr('command_failed')));
+  });
 };
 
-window.addEventListener('load', () => {
-  logIt('Startup of PicCap...');
-  checkRoot();
+/* ---- Logs ---- */
 
-  logIt('Starting load settings loop...');
-  const getStatusIntervalID = window.setInterval(() => {
-    if (isRoot === true) {
-      logIt('Loading settings, we are rooted.');
-      getSettings();
-      clearInterval(getStatusIntervalID);
+window.reloadHyperionLog = () => {
+  window.switchLog('hyperion');
+  exec('grep hyperion-webos /var/log/messages | tail -n200', (result) => {
+    const area = byId('textareaHyperionLog');
+    area.value = result.stdoutString || tr('log_empty');
+    area.scrollTop = area.scrollHeight;
+  }, () => info(tr('command_failed')));
+};
+
+window.startStopLogging = () => {
+  exec(
+    '/media/developer/apps/usr/palm/services/org.webosbrew.piccap.service/setuplegacylogging.sh',
+    () => info('OK'),
+    () => info(tr('command_failed')),
+  );
+};
+
+window.refreshTexts = () => {
+  info('');
+  showStatus();
+};
+
+// The next poll starts only after the last one has been answered, and not in the background.
+function poll() {
+  const again = () => window.setTimeout(poll, POLL_INTERVAL);
+  if (document.hidden || document.webkitHidden) {
+    again();
+    return;
+  }
+  getStatus(() => {
+    if (status !== null && !status.elevated && rootState === '') {
+      makeServiceRoot();
     }
-  }, 3000);
+    if (status !== null && status.elevated && settings === null) {
+      getSettings();
+    }
+    again();
+  });
+}
 
-  logIt('Starting status loop...');
-  setInterval(() => {
-    getStatus();
-  }, 4000);
+window.addEventListener('load', () => {
+  logIt('PicCap started');
+  ['change', 'input'].forEach((type) => byId('settings').addEventListener(type, (event) => {
+    if (['selectTheme', 'selectLanguage'].indexOf(event.target.id) < 0) {
+      setDirty(true);
+    }
+  }));
+  showStatus();
+  poll();
 });

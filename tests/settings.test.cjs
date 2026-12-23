@@ -36,7 +36,10 @@ function app() {
             value: options.length ? options[0].value : '',
             checked: false,
             options,
+            textContent: '',
             style: { display: 'none' },
+            classList: { add() {}, remove() {} },
+            setAttribute() {},
           });
         }
         return elements.get(id);
@@ -58,6 +61,8 @@ function app() {
 
   return {
     element: context.document.getElementById,
+    requests,
+    context,
     load(overrides = {}) {
       context.serviceReload();
       const request = requests.pop();
@@ -168,4 +173,84 @@ test('loading settings clears stale capture quirks', () => {
   assert.equal(page.element('checkSettingsQUIRK_DILE_VT_NO_FREEZE_CAPTURE').checked, false);
   assert.equal(page.element('checkSettingsQUIRK_VTCAPTURE_FORCE_CAPTURE').checked, false);
   assert.equal(page.save().quirks, 0);
+});
+
+// Brings the page to a known service status: a successful save asks for it.
+function pageWithStatus(status) {
+  const page = app();
+  const questions = [];
+  page.context.askUser = (title, text, confirm, action) => questions.push({ text, action });
+  page.load();
+  page.context.serviceSaveSettings();
+  page.requests.pop().onSuccess({ returnValue: true });
+  const poll = page.requests.filter((request) => request.method === 'status').pop();
+  poll.onSuccess({ returnValue: true, elevated: true, captureMode: 'video', histogramSupported: true, histogramUnlocked: false, version: 'test', ...status });
+  page.requests.length = 0;
+  return { ...page, questions };
+}
+
+test('the histogram is only unlocked after the user has agreed', () => {
+  const page = pageWithStatus({});
+  page.context.chooseMode('auto');
+  assert.equal(page.requests.length, 0);
+  assert.equal(page.questions.length, 1);
+
+  page.questions[0].action();
+  const unlock = page.requests.pop();
+  assert.equal(unlock.method, 'setHistogramLock');
+  assert.equal(unlock.parameters.unlocked, true);
+
+  unlock.onSuccess({ returnValue: true });
+  const save = page.requests.filter((request) => request.method === 'setSettings').pop();
+  assert.equal(save.parameters['capture-mode'], 'auto');
+});
+
+test('a refused unlock does not change the mode', () => {
+  const page = pageWithStatus({});
+  page.context.chooseMode('histogram');
+  page.questions[0].action();
+  page.requests.pop().onFailure({ returnValue: false, errorText: 'read-only' });
+  assert.equal(page.requests.filter((request) => request.method === 'setSettings').length, 0);
+  assert.equal(page.questions.length, 2);
+});
+
+test('an unlocked TV and plain video need no question', () => {
+  for (const [mode, status] of [['auto', { histogramUnlocked: true }], ['video', {}]]) {
+    const page = pageWithStatus(status);
+    page.context.chooseMode(mode);
+    assert.equal(page.questions.length, 0);
+    assert.equal(page.requests.pop().parameters['capture-mode'], mode);
+  }
+});
+
+test('the last app can be added to and removed from the histogram apps', () => {
+  const add = pageWithStatus({ lastApp: 'joyn', captureMode: 'auto', histogramUnlocked: true });
+  add.context.toggleLastApp();
+  assert.ok(add.requests.pop().parameters['histogram-apps'].includes('joyn'));
+
+  const remove = pageWithStatus({ lastApp: 'netflix', captureMode: 'auto', histogramUnlocked: true });
+  remove.context.toggleLastApp();
+  assert.ok(!remove.requests.pop().parameters['histogram-apps'].includes('netflix'));
+});
+
+test('impossible values are not sent', () => {
+  const page = app();
+  page.load();
+  page.element('txtInputSettingsPort').value = '70000';
+  page.context.serviceSaveSettings();
+  assert.equal(page.requests.length, 0);
+});
+
+test('every German text has an English one', () => {
+  const source = fs.readFileSync(path.join(root, 'frontend/js/i18n.js'), 'utf8');
+  const context = { window: {} };
+  vm.runInNewContext(`${source}\nwindow.texts = texts;`, context);
+  const { en, de } = context.window.texts;
+  const inPage = Array.from(markup.matchAll(/data-i18n="([^"]+)"/g), (match) => match[1]);
+  for (const key of Object.keys(de)) {
+    assert.ok(en[key] || inPage.includes(key), `unused or untranslated: ${key}`);
+  }
+  for (const key of Object.keys(en).concat(inPage)) {
+    assert.ok(de[key], `missing in German: ${key}`);
+  }
 });
