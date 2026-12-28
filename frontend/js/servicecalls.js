@@ -403,20 +403,51 @@ window.serviceSaveSettings = () => {
   saveSettings(config);
 };
 
-window.reloadHyperionLog = () => {
-  logIt('Calling HBCHannel to get latest 200 hyperion-webos log lines.');
+function detectHyperHDR() {
   /* eslint-disable no-undef */
   webOS.service.request(
     'luna://org.webosbrew.hbchannel.service',
     {
       method: 'exec',
       parameters: {
-        command: 'grep hyperion-webos /var/log/messages | tail -n200',
+        command: 'ls -d /media/developer/apps/usr/palm/applications/*hyperhdr* 2>/dev/null || pgrep -i hyperhdr 2>/dev/null',
+      },
+      onSuccess(result) {
+        const btn = document.getElementById('btnLogSwitchHyperHDR');
+        if (btn && result.stdoutString && result.stdoutString.trim()) {
+          btn.style.display = 'inline-block';
+          logIt('HyperHDR detected on TV; enabling HyperHDR log tab.');
+        }
+      },
+      onFailure() {
+        logIt('HyperHDR detection check failed; leaving HyperHDR log tab hidden.');
+      },
+    },
+  );
+  /* eslint-enable no-undef */
+}
+
+window.reloadHyperionLog = () => {
+  const isHyperHDR = window.currentLogLocation === 'hyperhdr';
+  const targetId = isHyperHDR ? 'textareaHyperHDRLog' : 'textareaHyperionLog';
+  const label = isHyperHDR ? 'HyperHDR' : 'hyperion-webos';
+  const command = isHyperHDR
+    ? 'grep -i hyperhdr /var/log/messages | tail -n200'
+    : 'grep hyperion-webos /var/log/messages | tail -n200';
+
+  logIt(`Calling HBChannel to get latest 200 ${label} log lines.`);
+  /* eslint-disable no-undef */
+  webOS.service.request(
+    'luna://org.webosbrew.hbchannel.service',
+    {
+      method: 'exec',
+      parameters: {
+        command,
       },
       onSuccess(result) {
         onHBExec(result);
-        const textareaHyperionLog = document.getElementById('textareaHyperionLog');
-        textareaHyperionLog.value = result.stdoutString || 'No hyperion-webos log entries found.';
+        const textarea = document.getElementById(targetId);
+        textarea.value = result.stdoutString || `No ${label} log entries found.`;
       },
       onFailure: onHBExec,
     },
@@ -532,6 +563,7 @@ window.tvReboot = () => {
 window.addEventListener('load', () => {
   logIt('Startup of PicCap...');
   checkRoot();
+  detectHyperHDR();
 
   logIt('Starting load settings loop...');
   const getStatusIntervalID = window.setInterval(() => {

@@ -191,6 +191,7 @@
           <div class="logsBtns btns" id="logsBtns">
             <button type="button" id="btnLogSwitchPicCap" onclick="switchLog('piccap')">PicCap</button>
             <button type="button" id="btnLogSwitchHyperion" onclick="switchLog('hyperion')">Hyperion-WebOS</button>
+            <button type="button" id="btnLogSwitchHyperHDR" onclick="switchLog('hyperhdr')" style="display: none;">HyperHDR</button>
             <button type="button" id="btnLogStartStop" onclick="startStopLogging()">Setup logging</button>
             <button type="button" id="btnLogReload" onclick="reloadHyperionLog()">Load last 200</button>
             <button type="button" id="btnKillHyperion" onclick="restartHyperion()">Full service restart</button>
@@ -202,6 +203,10 @@
         </div>
         <div class="hyperionLog logBox" id="hyperionLog">
           <textarea id="textareaHyperionLog" readonly>Logs from hyperion-webos - Log gathering must be started and reloaded manually.
+          </textarea>
+        </div>
+        <div class="hyperhdrLog logBox" id="hyperhdrLog">
+          <textarea id="textareaHyperHDRLog" readonly>Logs from HyperHDR - Press "Load last 200" to fetch the latest HyperHDR log entries.
           </textarea>
         </div>
       </div>

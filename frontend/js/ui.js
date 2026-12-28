@@ -108,29 +108,23 @@ window.toggleAdvanced = function () {
   }
 };
 
+window.currentLogLocation = 'piccap';
+
 window.switchLog = function (location) {
-  const divConsoleLog = document.getElementById('consoleLog');
-  const divHyperionLog = document.getElementById('hyperionLog');
-  const btnLogSwitchPicCap = document.getElementById('btnLogSwitchPicCap');
-  const btnLogSwitchHyperion = document.getElementById('btnLogSwitchHyperion');
+  const logs = {
+    piccap: { el: document.getElementById('consoleLog'), btn: document.getElementById('btnLogSwitchPicCap') },
+    hyperion: { el: document.getElementById('hyperionLog'), btn: document.getElementById('btnLogSwitchHyperion') },
+    hyperhdr: { el: document.getElementById('hyperhdrLog'), btn: document.getElementById('btnLogSwitchHyperHDR') },
+  };
+  const selected = logs[location] ? location : 'piccap';
+  window.currentLogLocation = selected;
 
-  if (location === 'hyperion') {
-    divConsoleLog.style.display = 'none';
-    divHyperionLog.style.display = 'block';
-
-    btnLogSwitchHyperion.style.background = 'white';
-    btnLogSwitchHyperion.style.color = 'black';
-    btnLogSwitchPicCap.style.background = null;
-    btnLogSwitchPicCap.style.color = null;
-  } else {
-    divConsoleLog.style.display = 'block';
-    divHyperionLog.style.display = 'none';
-
-    btnLogSwitchPicCap.style.background = 'white';
-    btnLogSwitchPicCap.style.color = 'black';
-    btnLogSwitchHyperion.style.background = null;
-    btnLogSwitchHyperion.style.color = null;
-  }
+  Object.keys(logs).forEach((name) => {
+    const isActive = name === selected;
+    logs[name].el.style.display = isActive ? 'block' : 'none';
+    logs[name].btn.style.background = isActive ? 'white' : null;
+    logs[name].btn.style.color = isActive ? 'black' : null;
+  });
 };
 
 /* eslint-enable func-names */

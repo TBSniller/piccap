@@ -443,6 +443,7 @@ nav {
   height: 95%;
 }
 
-.hyperionLog {
+.hyperionLog,
+.hyperhdrLog {
   display: none;
 }
