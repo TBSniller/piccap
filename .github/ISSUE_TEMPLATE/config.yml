@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: "Community: OpenLGTV Discord"
+  - name: hyperion-webos – TV picture capture and streaming
+    url: https://github.com/webosbrew/hyperion-webos/issues/new/choose
+    about: Use this if the preview is black, the picture freezes or the LEDs only react to TV menus.
+  - name: OpenLGTV Discord
     url: https://discord.gg/9sqAgHVRhP
-    about: Helpful community and first place to find already occured issues
+    about: Ask the community for help with setup or where to report a problem.

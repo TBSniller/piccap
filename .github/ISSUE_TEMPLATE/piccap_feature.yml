@@ -1,43 +1,37 @@
-name: "PicCap feature request"
-description: "This new UI feature does not exists and would be nice to have"
+name: PicCap feature request
+description: Suggest one improvement to the app or its settings.
 labels: ["feature request"]
 body:
-  - type: checkboxes
-    attributes:
-      label: PicCap related issues only 
-      description: |
-        ⚠️ **ATTENTION:** This repository contains only components related to the UI.  
-        Please create your issue at [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues) if its related to capture/video/ambilight.  
-      options:
-        - label: I belive that my issue is related to the PicCap UI and not to the [video capture backend](https://github.com/webosbrew/hyperion-webos)
-          required: true
-        - label: I have checked [open and closed issues](https://github.com/TBSniller/piccap/issues?q=is%3Aissue%20state%3Aopen%20) to avoid duplicated issues
-          required: true
-        - label: Please check this box if we have a already existing backend option missing in PicCap UI
-          required: false
-
-  - type: textarea
-    id: description
-    attributes:
-      label: Description
-      description: "What feature do you want to have? Formly describe it."
-      placeholder: "Switch color design to red would be nice"
-      render: text
-    validations:
-      required: true
-
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional information
-      placeholder: "Drag and drop images here if needed"
-      render: text
-    validations:
-      required: false
-
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to fill out this feature request!
+        **PicCap** is the app you install and control with your remote.
+        If the preview is black or the LEDs stop following the picture, go to [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues/new/choose).
 
-            
+        Use **English only**. Start with one or two sentences in your own words.
+  - type: textarea
+    id: description
+    attributes:
+      label: What is hard to do today?
+      description: Give one real example. What workaround do you use now?
+      placeholder: I switch between two devices and have to type the address with my remote every time.
+    validations:
+      required: true
+  - type: checkboxes
+    id: own_words
+    attributes:
+      label: First answer
+      options:
+        - label: I wrote my first answer in my own words, without AI.
+          required: true
+  - type: markdown
+    attributes:
+      value: |
+        **You can use AI for the rest of this form.** If you do, check the details and briefly say how it helped.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make this easier?
+      description: What would you like to be able to do in PicCap?
+    validations:
+      required: true
