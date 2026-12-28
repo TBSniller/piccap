@@ -122,6 +122,26 @@ function checkRoot() {
   }, 3000);
 }
 
+let hasHyperHDR = false;
+
+function updateReceiverBadge(connected, labelOverride) {
+  const badge = document.getElementById('txtServiceReceiver');
+  if (!badge) {
+    return;
+  }
+  const target = hasHyperHDR ? 'HyperHDR' : 'Receiver (Hyperion/HyperHDR)';
+  badge.classList.remove('receiver-connected', 'receiver-disconnected');
+  if (labelOverride) {
+    badge.textContent = `${target}: ${labelOverride}`;
+  } else if (connected) {
+    badge.textContent = `${target}: Connected`;
+    badge.classList.add('receiver-connected');
+  } else {
+    badge.textContent = `${target}: Disconnected`;
+    badge.classList.add('receiver-disconnected');
+  }
+}
+
 let statusInFlight = false;
 function getStatus() {
   if (statusInFlight || document.hidden) {
@@ -142,18 +162,21 @@ function getStatus() {
           document.getElementById('txtServiceStatus').innerHTML = result.isRunning ? 'Capturing' : 'Not capturing';
 
           document.getElementById('txtInfoReceiver').innerHTML = result.connected ? 'Connected' : 'Disconnected';
+          updateReceiverBadge(Boolean(result.connected));
           document.getElementById('txtInfoVideo').innerHTML = result.videoRunning ? `Capturing with ${result.videoBackend}` : 'Not capturing';
           document.getElementById('txtInfoUI').innerHTML = result.uiRunning ? `Capturing with ${result.uiBackend}` : 'Not capturing';
           document.getElementById('txtInfoFPS').innerHTML = typeof result.framerate === 'number' ? result.framerate.toFixed(2) : 'n/a';
 
           document.getElementById('txtInfoState').innerHTML = 'Status info refreshed';
         } else {
+          updateReceiverBadge(false, 'Unavailable');
           logIt('Getting status info from PicCap-Service failed! Return value false!');
           document.getElementById('txtInfoState').innerHTML = 'Getting status info failed!';
         }
       },
       onFailure(result) {
         statusInFlight = false;
+        updateReceiverBadge(false, 'Unavailable');
         logIt(`Getting status info from PicCap-Service failed! Code: ${result.errorCode}`);
         document.getElementById('txtInfoState').innerHTML = 'Getting status info failed!';
       },
@@ -415,6 +438,7 @@ function detectHyperHDR() {
       onSuccess(result) {
         const btn = document.getElementById('btnLogSwitchHyperHDR');
         if (btn && result.stdoutString && result.stdoutString.trim()) {
+          hasHyperHDR = true;
           btn.style.display = 'inline-block';
           logIt('HyperHDR detected on TV; enabling HyperHDR log tab.');
         }

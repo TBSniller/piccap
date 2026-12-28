@@ -113,6 +113,28 @@ nav {
   color: var(--fg-main, #fff);
 }
 
+.receiverStatus {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 21px;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+}
+
+.receiverStatus.receiver-connected {
+  background: rgba(46, 125, 50, 0.85);
+  border-color: #a5d6a7;
+}
+
+.receiverStatus.receiver-disconnected {
+  background: rgba(198, 40, 40, 0.85);
+  border-color: #ef9a9a;
+}
+
 .main .btns {
   margin-top: 20px;
 }
