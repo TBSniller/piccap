@@ -54,13 +54,20 @@ We use different libraries to capture TVs content. These are used by hyperion-we
 ### Advanced settings
 Some TV models are comptabile with a specific backend, but require a slightly different routine to work reliably. You can find an explaination for  these so called quirks [here](https://github.com/webosbrew/hyperion-webos/tree/main#quirks).
 
+## Contributing
+
+- [PicCap](https://github.com/TBSniller/piccap/issues/new/choose) handles the app. Report problems installing it, using the remote or saving settings here.
+- [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues/new/choose) captures the picture. Report a black preview, frozen video or LEDs that only react to TV menus there.
+
+See the [contribution and AI guidelines](CONTRIBUTING.md) for more details.
+
 ## Development
 ### Dependencies
 To build PicCap and hyperion-webos you will need:  
 - [Node.js](https://nodejs.org/en/download/)  
 - [buildroot-nc4](https://github.com/openlgtv/buildroot-nc4)  
 
-You will also need `clang-format-14` if you want to contribute.  
+For native code changes, see the [hyperion-webos development guide](https://github.com/webosbrew/hyperion-webos#building).
 
 Frontend settings regression tests run with Node.js 18 or newer:
 

@@ -1,43 +1,41 @@
-name: "PicCap documentation change"
-description: "We need to change or add some missing information in our documentation"
+name: PicCap documentation change
+description: Flag an incorrect or missing step in the PicCap docs.
 labels: ["documentation"]
 body:
-  - type: checkboxes
-    attributes:
-      label: PicCap related issues only 
-      description: |
-        ⚠️ **ATTENTION:** This repository contains only components related to the UI.  
-        Please create your issue at [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues) if its related to capture/video/ambilight.  
-      options:
-        - label: I belive that my issue is related to the PicCap UI and not to the [video capture backend](https://github.com/webosbrew/hyperion-webos)
-          required: true
-        - label: I have checked [open and closed issues](https://github.com/TBSniller/piccap/issues) to avoid duplicated issues
-          required: true
-        - label: I have checked [open and closed pull requests](https://github.com/TBSniller/piccap/pulls) to avoid duplicated issues
-          required: true
-
-  - type: textarea
-    id: description
-    attributes:
-      label: Description
-      description: "What part of the documentation do you want to change or add? Formly describe it."
-      placeholder: "Please change the URL of this item"
-      render: text
-    validations:
-      required: true
-
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional information
-      placeholder: "Drag and drop images here if needed"
-      render: text
-    validations:
-      required: false
-
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to fill out this documentation change request!
+        **PicCap** is the app you install and control with your remote.
+        If the preview is black or the LEDs stop following the picture, go to [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues/new/choose).
 
-            
+        Use **English only**. Start with one or two sentences in your own words.
+  - type: textarea
+    id: description
+    attributes:
+      label: Where did you get stuck?
+      description: What did you try and what was missing or misleading?
+    validations:
+      required: true
+  - type: checkboxes
+    id: own_words
+    attributes:
+      label: First answer
+      options:
+        - label: I wrote my first answer in my own words, without AI.
+          required: true
+  - type: markdown
+    attributes:
+      value: |
+        **You can use AI for the rest of this form.** If you do, check the details and briefly say how it helped.
+  - type: input
+    id: location
+    attributes:
+      label: Page or section
+      description: Link the instructions or tell us where you looked.
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Suggested correction
+      description: If you know what works, include how you verified it or link the source.

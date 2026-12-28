@@ -1,96 +1,70 @@
-name: "PicCap bug report"
-description: "PicCap UI does not work as intendend"
+name: PicCap bug report
+description: Report a problem with the app, remote controls, settings or installation.
 labels: ["bug"]
 body:
-  - type: checkboxes
-    attributes:
-      label: PicCap related issues only 
-      description: |
-        ⚠️ **ATTENTION:** This repository contains only components related to the UI.  
-        Please create your issue at [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues) if its related to capture/video/ambilight.  
-      options:
-        - label: I belive that my issue is related to the PicCap UI and not to the [video capture backend](https://github.com/webosbrew/hyperion-webos)
-          required: true
-
-  - type: textarea
-    id: osinfo
-    attributes:
-      label: WebOS Information
-      description: | 
-        Please run `grep -h -E '"(hardware_id|core_os_release|product_id|webos_manufacturing_version|board_type)"' /var/run/nyx/*` on your TV and put the output in here
-      render: json
-      placeholder: |
-        "board_type": "K6HP_DVB",
-        "hardware_id": "HE_DTV_W20H_AFADABAA",
-        "product_id": "65NANO867NA",
-        "core_os_release": "5.3.0-21",
-        "webos_manufacturing_version": "04.30.50",
-    validations:
-      required: true
-      
-  - type: input
-    id: piccap_version
-    attributes:
-      label: PicCap Version
-      description: "Which version do you use? (Check top left corner in PicCap)"
-      placeholder: "0.5.1"
-    validations:
-      required: true
-
-  - type: input
-    id: description
-    attributes:
-      label: Description
-      description: "What bug do you encounter? Formly describe it."
-      placeholder: "The color of the app is changing to red randomly"
-    validations:
-      required: true
-
-  - type: textarea
-    id: reproduce
-    attributes:
-      label: Reproduction steps
-      description: "How do you trigger this bug? Please walk us through it step by step."
-      value: |
-        1. Open PicCap using magic remote
-        2. Click x
-        3. Click y
-        ...
-      render: text
-    validations:
-      required: true
-
-  - type: input
-    id: expected
-    attributes:
-      label: Expected result
-      description: "What should have happen instead?"
-      placeholder: "The color of the app should stay at blue how it was set."
-    validations:
-      required: true
-
-  - type: textarea
-    id: logs
-    attributes:
-      label: Logs / Screenshots
-      description: "Please append screenshots or log output from PicCap's log tab."
-      placeholder: "Drag and drop your screenshots here"
-      render: text
-    validations:
-      required: false
-
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional information
-      placeholder: "A workaround is to just hit the bulb button"
-      render: text
-    validations:
-      required: false
-
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to fill out this bug report!
+        **PicCap** is the app you install and control with your remote.
+        If the preview is black or the LEDs stop following the picture, go to [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues/new/choose).
 
-            
+        Use **English only**. Start with one or two sentences in your own words.
+  - type: textarea
+    id: description
+    attributes:
+      label: What went wrong?
+      description: What were you trying to do and how did this get in your way?
+      placeholder: I can open Settings, but I can't reach the Save button with the arrow keys on my remote.
+    validations:
+      required: true
+  - type: checkboxes
+    id: own_words
+    attributes:
+      label: First answer
+      options:
+        - label: I wrote my first answer in my own words, without AI.
+          required: true
+  - type: markdown
+    attributes:
+      value: |
+        **You can use AI for the rest of this form.** If you do, check the details and briefly say how it helped.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What did you do just before it happened?
+      description: Tell us which screen you were on and which buttons you pressed. Does it happen every time?
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: piccap_version
+    attributes:
+      label: PicCap version
+      description: Look in the top left of PicCap. If the app won't open, tell us where you got it.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        If you have shell access, you can run this **optional command** on your TV. Remove any serial numbers or other private details before posting.
+
+        ```sh
+        grep -h -E '"(hardware_id|core_os_release|product_id|webos_manufacturing_version|board_type)"' /var/run/nyx/*
+        ```
+  - type: textarea
+    id: osinfo
+    attributes:
+      label: Which TV do you use?
+      description: Enter the model and webOS or software version from your TV settings, or paste the command output here.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Anything else that helps?
+      description: You can attach a screenshot or a few lines from the Logs tab. Hide private details first.

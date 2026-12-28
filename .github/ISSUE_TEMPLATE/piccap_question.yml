@@ -1,37 +1,34 @@
-name: "PicCap question"
-description: "I can't find an answer to my question"
+name: PicCap question
+description: Ask about using the app, its controls or settings.
 labels: ["question"]
 body:
-  - type: checkboxes
+  - type: markdown
     attributes:
-      label: PicCap related issues only 
-      description: |
-        ⚠️ **ATTENTION:** This repository contains only components related to the UI.  
-        Please create your issue at [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues) if its related to capture/video/ambilight.  
-      options:
-        - label: I belive that my question is related to the PicCap UI and not to the [video capture backend](https://github.com/webosbrew/hyperion-webos)
-          required: true
-        - label: I have checked [open and closed issues](https://github.com/TBSniller/piccap/issues?q=is%3Aissue%20state%3Aopen%20) to avoid duplicated issues
-          required: true
-        - label: My question is not related to DRM protected content as it's already answered in [this issue](https://github.com/TBSniller/piccap/issues/38)
-          required: true
+      value: |
+        **PicCap** is the app you install and control with your remote.
+        If the preview is black or the LEDs stop following the picture, go to [hyperion-webos](https://github.com/webosbrew/hyperion-webos/issues/new/choose).
 
+        Use **English only**. Start with one or two sentences in your own words.
   - type: textarea
     id: question
     attributes:
-      label: Question
-      description: "What question do you have?"
-      placeholder: "How can I change the color?"
-      render: text
+      label: What are you trying to do?
+      description: Ask one question. Where did you get stuck?
     validations:
       required: true
-
+  - type: checkboxes
+    id: own_words
+    attributes:
+      label: First answer
+      options:
+        - label: I wrote my first answer in my own words, without AI.
+          required: true
+  - type: markdown
+    attributes:
+      value: |
+        **You can use AI for the rest of this form.** If you do, check the details and briefly say how it helped.
   - type: textarea
     id: additional
     attributes:
-      label: Additional information
-      placeholder: "Drag and drop images here if needed"
-      render: text
-    validations:
-      required: false
-            
+      label: What have you tried?
+      description: Include relevant settings, PicCap version and TV details if they matter. Remove private details from any attachments.
