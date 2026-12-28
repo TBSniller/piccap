@@ -27,6 +27,12 @@ module.exports = {
     path: path.resolve(__dirname, './build/piccap-frontend/'),
     filename: './[name].bundled.js',
   },
+  optimization: {
+    splitChunks: {
+      chunks: 'all',
+      name: 'vendor',
+    },
+  },
   performance: {
     maxAssetSize: 1000000
   },

@@ -72,7 +72,9 @@ function makeServiceRoot() {
 }
 
 let checkRootStatusIntervalID = null;
+let rootStatusInFlight = false;
 function onCheckRootStatus(result) {
+  rootStatusInFlight = false;
   if (result.returnValue === true) {
     if (result.elevated) {
       logIt('PicCap-Service returned rooted!');
@@ -99,8 +101,11 @@ function checkRoot() {
   document.getElementById('txtServiceStatus').innerHTML = 'Processing root check';
   logIt('Starting loop for PicCap-Service to get root-status');
 
-  let firstInterval = true;
   checkRootStatusIntervalID = window.setInterval(() => {
+    if (rootStatusInFlight) {
+      return;
+    }
+    rootStatusInFlight = true;
     logIt('Calling PicCap-Service to get root-status');
     document.getElementById('txtInfoState').innerHTML = 'Checking root status';
     /* eslint-disable no-undef */
@@ -114,17 +119,15 @@ function checkRoot() {
       },
     );
     /* eslint-enable no-undef */
-
-    if (rootingInProgress === false && isRoot === false && firstInterval === false) {
-      logIt('Not rooted and rooting not in progress yet.');
-      makeServiceRoot();
-      rootingInProgress = true;
-    }
-    firstInterval = false;
   }, 3000);
 }
 
+let statusInFlight = false;
 function getStatus() {
+  if (statusInFlight || document.hidden) {
+    return;
+  }
+  statusInFlight = true;
   document.getElementById('txtInfoState').innerHTML = 'Getting status info..';
   /* eslint-disable no-undef */
   webOS.service.request(
@@ -133,6 +136,7 @@ function getStatus() {
       method: 'status',
       parameters: {},
       onSuccess(result) {
+        statusInFlight = false;
         if (result.returnValue === true) {
           document.getElementById('txtServiceVersion').innerHTML = result.version;
           document.getElementById('txtServiceStatus').innerHTML = result.isRunning ? 'Capturing' : 'Not capturing';
@@ -140,7 +144,7 @@ function getStatus() {
           document.getElementById('txtInfoReceiver').innerHTML = result.connected ? 'Connected' : 'Disconnected';
           document.getElementById('txtInfoVideo').innerHTML = result.videoRunning ? `Capturing with ${result.videoBackend}` : 'Not capturing';
           document.getElementById('txtInfoUI').innerHTML = result.uiRunning ? `Capturing with ${result.uiBackend}` : 'Not capturing';
-          document.getElementById('txtInfoFPS').innerHTML = result.framerate.toFixed(2); /* Round to 2 decimal points */
+          document.getElementById('txtInfoFPS').innerHTML = typeof result.framerate === 'number' ? result.framerate.toFixed(2) : 'n/a';
 
           document.getElementById('txtInfoState').innerHTML = 'Status info refreshed';
         } else {
@@ -149,6 +153,7 @@ function getStatus() {
         }
       },
       onFailure(result) {
+        statusInFlight = false;
         logIt(`Getting status info from PicCap-Service failed! Code: ${result.errorCode}`);
         document.getElementById('txtInfoState').innerHTML = 'Getting status info failed!';
       },
@@ -262,7 +267,7 @@ function saveSettings(config) {
       },
       onFailure(result) {
         logIt(`Save settings for PicCap-Service failed! Code: ${result.errorCode}`);
-        document.getElementById('txtInfoState').innerHTML = 'Sace settings failed!';
+        document.getElementById('txtInfoState').innerHTML = 'Save settings failed!';
       },
     },
   );
@@ -278,6 +283,7 @@ window.serviceResetSettings = () => {
     novideo: false,
     nogui: false,
 
+    'unix-socket': false,
     address: '',
     port: 19400,
     priority: 150,
@@ -290,6 +296,8 @@ window.serviceResetSettings = () => {
 
     vsync: true,
     autostart: false,
+    nohdr: false,
+    nopowerstate: false,
     nv12: false,
   };
   logIt(config);
@@ -297,6 +305,11 @@ window.serviceResetSettings = () => {
   document.getElementById('txtInfoState').innerHTML = 'Sending default settings..';
   saveSettings(config);
 };
+
+function parseOptionalInt(value) {
+  const parsed = parseInt(value, 10);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
 
 window.serviceSaveSettings = () => {
   document.getElementById('txtInfoState').innerHTML = 'Collecting settings..';
@@ -368,10 +381,10 @@ window.serviceSaveSettings = () => {
 
     'unix-socket': document.getElementById('checkSettingsLocalSocket').checked,
     address,
-    port: parseInt(document.getElementById('txtInputSettingsPort').value, 10) || undefined,
-    priority: parseInt(document.getElementById('txtInputSettingsPriority').value, 10) || undefined,
+    port: parseOptionalInt(document.getElementById('txtInputSettingsPort').value),
+    priority: parseOptionalInt(document.getElementById('txtInputSettingsPriority').value),
 
-    fps: parseInt(document.getElementById('txtInputSettingsFPS').value, 10) || 0,
+    fps: parseOptionalInt(document.getElementById('txtInputSettingsFPS').value) || 0,
 
     width: width || undefined,
     height: height || undefined,
@@ -403,7 +416,7 @@ window.reloadHyperionLog = () => {
       onSuccess(result) {
         onHBExec(result);
         const textareaHyperionLog = document.getElementById('textareaHyperionLog');
-        textareaHyperionLog.value += `${result.stdoutString}\r\n`;
+        textareaHyperionLog.value = result.stdoutString || 'No hyperion-webos log entries found.';
       },
       onFailure: onHBExec,
     },

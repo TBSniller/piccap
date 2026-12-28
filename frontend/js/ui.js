@@ -6,105 +6,56 @@ function logIt(message) {
   textareaConsoleLog.value += `${message}\n`;
 }
 
+let contributorsLoaded = false;
+
+function ensureContributorsLoaded() {
+  if (contributorsLoaded) {
+    return;
+  }
+  contributorsLoaded = true;
+  /* eslint-disable no-use-before-define */
+  getContributors('webosbrew', 'hyperion-webos');
+  getContributors('tbsniller', 'piccap');
+  /* eslint-enable no-use-before-define */
+}
+
 /* eslint-disable func-names */
 window.switchView = function (view) {
-  const service = document.getElementById('service');
-  const settings = document.getElementById('settings');
-  const logs = document.getElementById('logs');
-  const about = document.getElementById('about');
+  const views = {
+    service: { el: document.getElementById('service'), btn: document.getElementById('btnNavService') },
+    settings: { el: document.getElementById('settings'), btn: document.getElementById('btnNavSettings') },
+    logs: { el: document.getElementById('logs'), btn: document.getElementById('btnNavLogs') },
+    about: { el: document.getElementById('about'), btn: document.getElementById('btnNavAbout') },
+  };
 
-  const btnservice = document.getElementById('btnNavService');
-  const btnsettings = document.getElementById('btnNavSettings');
-  const btnlogs = document.getElementById('btnNavLogs');
-  const btnabout = document.getElementById('btnNavAbout');
+  Object.keys(views).forEach((name) => {
+    const isActive = name === view;
+    views[name].el.style.display = isActive ? 'block' : 'none';
+    views[name].btn.style.background = isActive ? 'white' : null;
+    views[name].btn.style.color = isActive ? 'black' : null;
+  });
 
-  const settingItemsAdv = document.getElementById('settingItemsAdv');
-  const settingItemsNormal = document.getElementById('settingItemsNormal');
-  const btnAdvanced = document.getElementById('btnSettingsAdvanced');
-  switch (view) {
-    case 'service':
-      service.style.display = 'block';
-      btnservice.style.background = 'white';
-      btnservice.style.color = 'black';
+  if (view === 'settings') {
+    const settingItemsAdv = document.getElementById('settingItemsAdv');
+    const settingItemsNormal = document.getElementById('settingItemsNormal');
+    const btnAdvanced = document.getElementById('btnSettingsAdvanced');
+    btnAdvanced.style.background = null;
+    btnAdvanced.style.color = null;
+    settingItemsNormal.style.display = 'block';
+    settingItemsAdv.style.display = 'none';
+  } else if (view === 'about') {
+    ensureContributorsLoaded();
+  }
 
-      settings.style.display = 'none';
-      btnsettings.style.background = null;
-      btnsettings.style.color = null;
-
-      logs.style.display = 'none';
-      btnlogs.style.background = null;
-      btnlogs.style.color = null;
-
-      about.style.display = 'none';
-      btnabout.style.background = null;
-      btnabout.style.color = null;
-      break;
-    case 'settings':
-      service.style.display = 'none';
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = 'block';
-      btnsettings.style.background = 'white';
-      btnsettings.style.color = 'black';
-
-      logs.style.display = 'none';
-      btnlogs.style.background = null;
-      btnlogs.style.color = null;
-
-      about.style.display = 'none';
-      btnabout.style.background = null;
-      btnabout.style.color = null;
-
-      // Open non advanced page
-      btnAdvanced.style.background = null;
-      btnAdvanced.style.color = null;
-      settingItemsNormal.style.display = 'block';
-      settingItemsAdv.style.display = 'none';
-      break;
-    case 'logs':
-      service.style.display = 'none';
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = 'none';
-      btnsettings.style.background = null;
-      btnsettings.style.color = null;
-
-      logs.style.display = 'block';
-      btnlogs.style.background = 'white';
-      btnlogs.style.color = 'black';
-
-      about.style.display = 'none';
-      btnabout.style.background = null;
-      btnabout.style.color = null;
-      break;
-    case 'about':
-      service.style.display = 'none';
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = 'none';
-      btnsettings.style.background = null;
-      btnsettings.style.color = null;
-
-      logs.style.display = 'none';
-      btnlogs.style.background = null;
-      btnlogs.style.color = null;
-
-      about.style.display = 'block';
-      btnabout.style.background = 'white';
-      btnabout.style.color = 'black';
-      break;
-    default:
-      service.style.display = null;
-      btnservice.style.background = null;
-      btnservice.style.color = null;
-
-      settings.style.display = null;
-      logs.style.display = null;
-      about.style.display = null;
-      break;
+  // Keep focus out of a newly hidden view.
+  const active = document.activeElement;
+  if (active && views[view] && !views[view].el.contains(active) && views[view].btn) {
+    const inHiddenView = Object.keys(views).some(
+      (name) => name !== view && views[name].el.contains(active),
+    );
+    if (inHiddenView) {
+      views[view].btn.focus();
+    }
   }
 };
 
@@ -190,58 +141,27 @@ function saveLightMode(color) {
 
 /* eslint-disable func-names */
 window.switchLightMode = function (color) {
-  const btnLightBlue = document.getElementById('btnLightBlue');
-  const btnLightDark = document.getElementById('btnLightDark');
-  const btnLightBlack = document.getElementById('btnLightBlack');
+  const buttons = {
+    blue: document.getElementById('btnLightBlue'),
+    dark: document.getElementById('btnLightDark'),
+    black: document.getElementById('btnLightBlack'),
+  };
+  const mode = buttons[color] ? color : 'blue';
 
-  switch (color) {
-    case 'blue':
-      btnLightBlue.style.background = 'white';
-      btnLightBlue.style.color = 'black';
-      btnLightDark.style.background = null;
-      btnLightDark.style.color = null;
-      btnLightBlack.style.background = null;
-      btnLightBlack.style.color = null;
-      document.querySelectorAll('.darkMode, .blackMode').forEach((elem) => elem.classList.add('blueMode'));
-      document.querySelectorAll('.darkMode').forEach((elem) => elem.classList.remove('darkMode'));
-      document.querySelectorAll('.blackMode').forEach((elem) => elem.classList.remove('blackMode'));
-      saveLightMode('blue');
-      break;
-    case 'dark':
-      btnLightBlue.style.background = null;
-      btnLightBlue.style.color = null;
-      btnLightDark.style.background = 'white';
-      btnLightDark.style.color = 'black';
-      btnLightBlack.style.background = null;
-      btnLightBlack.style.color = null;
-      document.querySelectorAll('.blueMode, .blackMode').forEach((elem) => elem.classList.add('darkMode'));
-      document.querySelectorAll('.blueMode').forEach((elem) => elem.classList.remove('blueMode'));
-      document.querySelectorAll('.blackMode').forEach((elem) => elem.classList.remove('blackMode'));
-      saveLightMode('dark');
-      break;
-    case 'black':
-      btnLightBlue.style.background = null;
-      btnLightBlue.style.color = null;
-      btnLightDark.style.background = null;
-      btnLightDark.style.color = null;
-      btnLightBlack.style.background = 'white';
-      btnLightBlack.style.color = 'black';
-      document.querySelectorAll('.blueMode, .darkMode').forEach((elem) => elem.classList.add('blackMode'));
-      document.querySelectorAll('.blueMode').forEach((elem) => elem.classList.remove('blueMode'));
-      document.querySelectorAll('.darkMode').forEach((elem) => elem.classList.remove('darkMode'));
-      saveLightMode('black');
-      break;
-    default:
-      logIt(`${color} not found. Using blue as default.`);
-      /* eslint-disable no-undef */
-      switchLightMode('blue');
-      /* eslint-enable no-undef */
-      break;
+  Object.keys(buttons).forEach((name) => {
+    const isActive = name === mode;
+    buttons[name].style.background = isActive ? 'white' : null;
+    buttons[name].style.color = isActive ? 'black' : null;
+  });
+
+  if (document.body) {
+    document.body.setAttribute('data-theme', mode);
   }
+  saveLightMode(mode);
 };
 
 function loadLightMode() {
-  const lightMode = localStorage.getItem('lightMode');
+  const lightMode = localStorage.getItem('lightMode') || 'blue';
   /* eslint-disable no-undef */
   switchLightMode(lightMode);
   /* eslint-enable no-undef */
@@ -279,25 +199,23 @@ function getContributors(owner, repo) {
       const users = resp.map((u) => u.login);
       const avatars = resp.map((a) => a.avatar_url);
       let count = 0;
-      let pos = 0;
       let last = document.createElement('ul');
-      users.forEach((user) => {
+      div.appendChild(last);
+      users.forEach((user, pos) => {
         const lielem = document.createElement('li');
         lielem.setAttribute('id', `li${user}`);
         const pelem = document.createElement('p');
 
         const imgelem = document.createElement('img');
         imgelem.setAttribute('src', avatars[pos]);
-        pos += 1;
+        imgelem.setAttribute('alt', user);
 
         pelem.appendChild(imgelem);
-        pelem.innerHTML += user;
-
+        pelem.appendChild(document.createTextNode(user));
         lielem.appendChild(pelem);
 
         if (count >= 3) {
-          const brelem = document.createElement('br');
-          div.appendChild(brelem);
+          div.appendChild(document.createElement('br'));
           last = document.createElement('ul');
           div.appendChild(last);
           count = 0;
@@ -305,13 +223,10 @@ function getContributors(owner, repo) {
         count += 1;
 
         last.appendChild(lielem);
-        div.appendChild(last);
       });
     }
   });
 }
-getContributors('webosbrew', 'hyperion-webos');
-getContributors('tbsniller', 'piccap');
 
 window.addEventListener('load', () => {
   /* eslint-disable no-undef */
