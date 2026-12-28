@@ -86,12 +86,12 @@ function app() {
 
 test('loading custom dimensions reveals manual inputs and preserves them on save', () => {
   const page = app();
-  page.load({ width: 128, height: 72 });
+  page.load({ width: 128, height: 78 });
   assert.equal(page.element('selectSettingsResolution').value, 'manual');
   assert.equal(page.element('manualres').style.display, 'inline');
   const saved = page.save();
   assert.equal(saved.width, 128);
-  assert.equal(saved.height, 72);
+  assert.equal(saved.height, 78);
 });
 
 test('matching pixel area does not replace a custom aspect ratio with a preset', () => {
@@ -105,7 +105,7 @@ test('matching pixel area does not replace a custom aspect ratio with a preset',
 
 test('loading a preset after manual settings hides manual fields again', () => {
   const page = app();
-  page.load({ width: 128, height: 72 });
+  page.load({ width: 128, height: 78 });
   page.load({ width: 256, height: 144 });
   assert.equal(page.element('selectSettingsResolution').value, '256x144');
   assert.equal(page.element('manualres').style.display, 'none');
@@ -115,7 +115,7 @@ test('loading a preset after manual settings hides manual fields again', () => {
 });
 
 test('each existing capture preset survives a load-save cycle', () => {
-  for (const [width, height] of [[320, 180], [256, 144], [192, 108], [128, 78]]) {
+  for (const [width, height] of [[320, 180], [256, 144], [192, 108], [128, 72]]) {
     const page = app();
     page.load({ width, height });
     assert.equal(page.element('selectSettingsResolution').value, `${width}x${height}`);

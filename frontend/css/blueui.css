@@ -8,7 +8,7 @@
 .menu.blueMode ul li button{
   color: #fff;
   border-radius: 5px;
-  border-style: none;
+  border: 3px solid transparent;
   background: none;
 }
 .menu.blueMode ul li button:hover{
@@ -66,10 +66,12 @@
   border: 2px solid black;
 }
 
-.menu.blueMode :focus {
-  border-style: solid;
-  border-radius: 3px;
-  border: 3px solid black;
+.menu.blueMode ul li button:focus {
+  border: 3px solid #ffeb3b;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 8px rgba(255, 235, 59, 0.85);
+  outline: none;
 }
 
 .main.blueMode button:focus {
@@ -91,20 +93,18 @@
 }
 
 .settingItems.blueMode input[type="checkbox"]{
-  border-style: none;
   border-radius: 5px;
 }
 
 .settingItems.blueMode select{
-  border-style: none;
   border-radius: 5px;
   background-color: white;
 }
 
 .settingItems.blueMode :focus{
-  border-style: solid;
-  border-radius: 2px;
-  border: 2px solid black;
+  outline: 3px solid #ffeb3b;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 2px #000;
 }
 
 .settingItems.blueMode button:active{
@@ -112,13 +112,14 @@
 }
 
 .settingItems.blueMode input:focus{
-  border-style: solid;
-  border-radius: 2px;
-  border: 2px solid black;
+  outline: 3px solid #ffeb3b;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 2px #000;
 }
 
 .checkboxes.blueMode input[type="checkbox"]:focus{
-  outline: 2px solid black;
+  outline: 3px solid #ffeb3b;
+  outline-offset: 1px;
 }
 
 .aboutItems.blueMode p{

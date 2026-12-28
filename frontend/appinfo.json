@@ -11,5 +11,6 @@
   "splashBackground": "assets/splash_1080p.png",
   "bgImage": "assets/splash_1080p.png",
   "iconColor": "#000000",
-  "supportGIP": true
+  "supportGIP": true,
+  "disableBackHistoryAPI": true
 }

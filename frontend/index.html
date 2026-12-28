@@ -66,23 +66,27 @@
               <div class="manualsocket blueMode" id="manualsocket">
                 <li>
                   <p>Socket path</p>
-                  <input type="text" id="txtInputSettingsSocketPath"/>
+                  <input type="text" id="txtInputSettingsSocketPath" readonly/>
                 </li>
               </div>
             </div>
             <div class="settingaddressport blueMode" id="settingaddressport">
               <li>
                 <p>Address</p>
-                <input type="text" id="txtInputSettingsAddress"/>
+                <input type="text" id="txtInputSettingsAddress" readonly/>
               </li>
               <li>
                 <p>Port</p>
-                <input type="text" id="txtInputSettingsPort"/>
+                <input type="text" id="txtInputSettingsPort" readonly/>
               </li>
             </div>
             <li>
               <p>Hyperion priority</p>
-              <input type="text" id="txtInputSettingsPriority"/>
+              <div class="stepper">
+                <button type="button" class="stepper-btn" aria-label="Decrease priority" onclick="stepInput('txtInputSettingsPriority', -5, 0, 255)">-</button>
+                <input type="text" id="txtInputSettingsPriority" readonly/>
+                <button type="button" class="stepper-btn" aria-label="Increase priority" onclick="stepInput('txtInputSettingsPriority', 5, 0, 255)">+</button>
+              </div>
             </li>
           </ul><br/>
           <ul>
@@ -92,23 +96,27 @@
                   <option value="320x180">320x180</option>
                   <option value="256x144">256x144</option>
                   <option value="192x108">192x108</option>
-                  <option value="128x78">128x78</option>
+                  <option value="128x72">128x72</option>
                   <option value="manual">Manual</option>
               </select>
             </li>
             <div class="manualres blueMode" id="manualres">
               <li>
                 <p>Width</p>
-                <input type="text" id="txtInputSettingsWidth"/>
+                <input type="text" id="txtInputSettingsWidth" readonly/>
               </li><br/>
               <li>
                 <p>Height</p>
-                <input type="text" id="txtInputSettingsHeight"/>
+                <input type="text" id="txtInputSettingsHeight" readonly/>
               </li>
             </div>
             <li>
               <p>Maximal FPS</p>
-              <input type="text" id="txtInputSettingsFPS"/>
+              <div class="stepper">
+                <button type="button" class="stepper-btn" aria-label="Decrease maximal FPS" onclick="stepInput('txtInputSettingsFPS', -5, 0, 120)">-</button>
+                <input type="text" id="txtInputSettingsFPS" readonly/>
+                <button type="button" class="stepper-btn" aria-label="Increase maximal FPS" onclick="stepInput('txtInputSettingsFPS', 5, 0, 120)">+</button>
+              </div>
             </li>
           </ul><br/> 
           <ul>
@@ -219,11 +227,11 @@
           </div>
         </div>
         <div class="consoleLog logBox blueMode" id="consoleLog">
-          <textarea id="textareaConsoleLog">Logs from PicCap
+          <textarea id="textareaConsoleLog" readonly>Logs from PicCap
           </textarea>
         </div>
         <div class="hyperionLog logBox blueMode" id="hyperionLog">
-          <textarea id="textareaHyperionLog">Logs from hyperion-webos - Log gathering must be started and reloaded manually.
+          <textarea id="textareaHyperionLog" readonly>Logs from hyperion-webos - Log gathering must be started and reloaded manually.
           </textarea>
         </div>
       </div>

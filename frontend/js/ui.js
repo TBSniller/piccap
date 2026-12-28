@@ -112,6 +112,20 @@ window.resolutionChanged = function (elem) {
   document.getElementById('manualres').style.display = elem.value === 'manual' ? 'inline' : 'none';
 };
 
+window.stepInput = function (id, delta, min, max) {
+  const input = document.getElementById(id);
+  const parsed = parseInt(input.value, 10);
+  const current = Number.isNaN(parsed) ? 0 : parsed;
+  let next = current + delta;
+  if (typeof min === 'number' && next < min) {
+    next = min;
+  }
+  if (typeof max === 'number' && next > max) {
+    next = max;
+  }
+  input.value = String(next);
+};
+
 window.socketCheckChanged = function (elem) {
   if (elem.checked === true) {
     document.getElementById('settingaddressport').style.display = 'none';

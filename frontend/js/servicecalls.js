@@ -327,9 +327,9 @@ window.serviceSaveSettings = () => {
       width = 192;
       height = 108;
       break;
-    case '128x78':
+    case '128x72':
       width = 128;
-      height = 78;
+      height = 72;
       break;
     case 'manual':
       width = parseInt(document.getElementById('txtInputSettingsWidth').value, 10);
