@@ -19,6 +19,8 @@ function ensureContributorsLoaded() {
   /* eslint-enable no-use-before-define */
 }
 
+window.currentView = 'service';
+
 /* eslint-disable func-names */
 window.switchView = function (view) {
   const views = {
@@ -27,6 +29,9 @@ window.switchView = function (view) {
     logs: { el: document.getElementById('logs'), btn: document.getElementById('btnNavLogs') },
     about: { el: document.getElementById('about'), btn: document.getElementById('btnNavAbout') },
   };
+  if (views[view]) {
+    window.currentView = view;
+  }
 
   Object.keys(views).forEach((name) => {
     const isActive = name === view;

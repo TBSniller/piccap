@@ -177,10 +177,59 @@ import 'core-js';
     return false;
   }
 
+  function getActiveNavButton() {
+    const viewMap = {
+      service: 'btnNavService',
+      settings: 'btnNavSettings',
+      logs: 'btnNavLogs',
+      about: 'btnNavAbout',
+    };
+    const id = viewMap[window.currentView] || 'btnNavService';
+    return document.getElementById(id) || document.querySelector('nav button');
+  }
+
+  function getFirstControlInMain() {
+    const main = document.querySelector('.main');
+    if (!main) {
+      return null;
+    }
+    const nodes = main.querySelectorAll(FOCUSABLE_SELECTOR);
+    let best = null;
+    let bestTop = Infinity;
+    let bestLeft = Infinity;
+    for (let i = 0; i < nodes.length; i += 1) {
+      const el = nodes[i];
+      if (el.tabIndex >= 0 && isElementVisible(el)) {
+        const rect = el.getBoundingClientRect();
+        // Pick the topmost visible row, then leftmost control in that row.
+        if (rect.top < bestTop - 16 || (Math.abs(rect.top - bestTop) <= 16 && rect.left < bestLeft)) {
+          best = el;
+          bestTop = rect.top;
+          bestLeft = rect.left;
+        }
+      }
+    }
+    return best;
+  }
+
   function navigate(dir) {
     const origin = document.activeElement;
     if (origin && origin.nodeName === 'TEXTAREA' && origin.readOnly) {
       if (scrollReadonlyTextarea(origin, dir)) {
+        return;
+      }
+    }
+
+    // Pressing Down from the top nav bar always enters the topmost, leftmost control
+    // in the active view instead of jumping to whatever sits below a right-aligned tab.
+    const nav = document.querySelector('nav');
+    if (dir === 'down' && nav && origin && nav.contains(origin)) {
+      const firstInMain = getFirstControlInMain();
+      if (firstInMain) {
+        firstInMain.focus();
+        if (typeof firstInMain.scrollIntoView === 'function') {
+          firstInMain.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
         return;
       }
     }
@@ -254,9 +303,23 @@ import 'core-js';
       }
     }
 
-    // Outside log boxes and text Edit Mode, delegate webOS Back to the platform exit behavior.
-    if (e.keyCode === BACK_KEY_CODE) {
-      if (window.webOS && typeof window.webOS.platformBack === 'function') {
+    // Pressing Back inside the active view (outside text Edit Mode and log boxes)
+    // moves focus back up to the top toolbar instead of triggering the exit prompt.
+    if (e.keyCode === BACK_KEY_CODE || e.keyCode === ESCAPE_KEY_CODE) {
+      const nav = document.querySelector('nav');
+      const inNav = nav && eventTarget && nav.contains(eventTarget);
+      if (!inNav) {
+        const navBtn = getActiveNavButton();
+        if (navBtn && isElementVisible(navBtn)) {
+          e.preventDefault();
+          e.stopPropagation();
+          navBtn.focus();
+          return;
+        }
+      }
+      if (e.keyCode === BACK_KEY_CODE
+        && window.webOS
+        && typeof window.webOS.platformBack === 'function') {
         e.preventDefault();
         window.webOS.platformBack();
       }

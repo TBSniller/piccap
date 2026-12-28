@@ -286,6 +286,11 @@ function saveSettings(config) {
           logIt('Saving settings success!');
           document.getElementById('txtInfoState').innerHTML = 'Save settings success!';
           getSettings();
+          // Immediately refresh receiver status (and once more after brief reconnect delay).
+          getStatus();
+          if (typeof window.setTimeout === 'function') {
+            window.setTimeout(getStatus, 1000);
+          }
         } else {
           logIt('Save settings for PicCap-Service failed! Return value false!');
           document.getElementById('txtInfoState').innerHTML = 'Save settings failed!';
