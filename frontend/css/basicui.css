@@ -248,8 +248,15 @@ nav {
   text-align: center;
 }
 
-.sectionTitle {
-  margin-bottom: 16px;
+.settingItems .sectionTitle {
+  font-size: 32px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.settingItems .receiverStatus {
+  margin-top: 0;
+  margin-bottom: 18px;
 }
 
 .settingItems p {
@@ -325,7 +332,7 @@ nav {
 }
 
 .checklabel label {
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 500;
   color: var(--fg-main, #fff);
 }

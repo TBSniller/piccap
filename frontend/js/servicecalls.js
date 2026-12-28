@@ -125,21 +125,24 @@ function checkRoot() {
 let hasHyperHDR = false;
 
 function updateReceiverBadge(connected, labelOverride) {
-  const badge = document.getElementById('txtServiceReceiver');
-  if (!badge) {
-    return;
-  }
   const target = hasHyperHDR ? 'HyperHDR' : 'Receiver (Hyperion/HyperHDR)';
-  badge.classList.remove('receiver-connected', 'receiver-disconnected');
-  if (labelOverride) {
-    badge.textContent = `${target}: ${labelOverride}`;
-  } else if (connected) {
-    badge.textContent = `${target}: Connected`;
-    badge.classList.add('receiver-connected');
-  } else {
-    badge.textContent = `${target}: Disconnected`;
-    badge.classList.add('receiver-disconnected');
-  }
+  const ids = ['txtServiceReceiver', 'txtSettingsReceiver'];
+  ids.forEach((id) => {
+    const badge = document.getElementById(id);
+    if (!badge) {
+      return;
+    }
+    badge.classList.remove('receiver-connected', 'receiver-disconnected');
+    if (labelOverride) {
+      badge.textContent = `${target}: ${labelOverride}`;
+    } else if (connected) {
+      badge.textContent = `${target}: Connected`;
+      badge.classList.add('receiver-connected');
+    } else {
+      badge.textContent = `${target}: Disconnected`;
+      badge.classList.add('receiver-disconnected');
+    }
+  });
 }
 
 let statusInFlight = false;
