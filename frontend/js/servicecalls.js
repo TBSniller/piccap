@@ -124,11 +124,27 @@ function checkRoot() {
 
 let hasHyperHDR = false;
 let lastConnected = null;
+let disconnectedSince = null;
+const CHECKING_GRACE_MS = 6000;
 
 function updateReceiverBadge(connected, labelOverride) {
-  if (!labelOverride) {
-    lastConnected = connected;
+  const now = Date.now();
+  let state = 'checking';
+
+  if (labelOverride) {
+    state = 'override';
+  } else if (connected) {
+    disconnectedSince = null;
+    lastConnected = true;
+    state = 'connected';
+  } else {
+    lastConnected = false;
+    if (disconnectedSince === null) {
+      disconnectedSince = now;
+    }
+    state = (now - disconnectedSince >= CHECKING_GRACE_MS) ? 'disconnected' : 'checking';
   }
+
   const target = hasHyperHDR ? 'HyperHDR' : 'Receiver (Hyperion/HyperHDR)';
   const ids = ['txtServiceReceiver', 'txtSettingsReceiver'];
   ids.forEach((id) => {
@@ -137,14 +153,16 @@ function updateReceiverBadge(connected, labelOverride) {
       return;
     }
     badge.classList.remove('receiver-connected', 'receiver-disconnected');
-    if (labelOverride) {
+    if (state === 'override') {
       badge.textContent = `${target}: ${labelOverride}`;
-    } else if (connected) {
+    } else if (state === 'connected') {
       badge.textContent = `${target}: Connected`;
       badge.classList.add('receiver-connected');
-    } else {
+    } else if (state === 'disconnected') {
       badge.textContent = `${target}: Disconnected`;
       badge.classList.add('receiver-disconnected');
+    } else {
+      badge.textContent = `${target}: Checking...`;
     }
   });
 }
@@ -289,11 +307,14 @@ function saveSettings(config) {
         if (result.returnValue === true) {
           logIt('Saving settings success!');
           document.getElementById('txtInfoState').innerHTML = 'Save settings success!';
+          disconnectedSince = Date.now();
+          updateReceiverBadge(false);
           getSettings();
-          // Immediately refresh receiver status (and once more after brief reconnect delay).
+          // Immediately refresh receiver status (and re-check after brief reconnect delays).
           getStatus();
           if (typeof window.setTimeout === 'function') {
-            window.setTimeout(getStatus, 1000);
+            window.setTimeout(getStatus, 1500);
+            window.setTimeout(getStatus, 3500);
           }
         } else {
           logIt('Save settings for PicCap-Service failed! Return value false!');

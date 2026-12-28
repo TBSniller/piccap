@@ -15,6 +15,10 @@ import 'core-js';
   const TEXT_INPUT_TYPES = ['text', 'password', 'search', 'tel', 'url', null];
 
   let enteringEditMode = false;
+  let activeSelect = null;
+  let pickerBackdrop = null;
+  let pickerOptions = [];
+  let pickerIndex = 0;
 
   function isTextInput(element) {
     return Boolean(
@@ -243,9 +247,235 @@ import 'core-js';
     }
   }
 
+  function getSelectLabel(select) {
+    const field = select.parentElement;
+    if (field) {
+      const heading = field.querySelector('p, label');
+      if (heading && heading.textContent) {
+        return heading.textContent.trim();
+      }
+    }
+    return 'Select option';
+  }
+
+  function closeSelectPicker(restoreFocus) {
+    const target = activeSelect;
+    if (pickerBackdrop && pickerBackdrop.parentNode) {
+      pickerBackdrop.parentNode.removeChild(pickerBackdrop);
+    }
+    pickerBackdrop = null;
+    pickerOptions = [];
+    pickerIndex = 0;
+    activeSelect = null;
+    if (restoreFocus && target) {
+      target.focus();
+    }
+  }
+
+  function choosePickerOption(index) {
+    if (!activeSelect || index < 0 || index >= activeSelect.options.length) {
+      closeSelectPicker(true);
+      return;
+    }
+    const target = activeSelect;
+    const changed = target.selectedIndex !== index;
+    target.selectedIndex = index;
+    closeSelectPicker(true);
+    if (changed) {
+      target.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  function openSelectPicker(select) {
+    closeSelectPicker(false);
+    activeSelect = select;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'selectPickerBackdrop';
+    backdrop.addEventListener('click', (ev) => {
+      if (ev.target === backdrop) {
+        closeSelectPicker(true);
+      }
+    });
+
+    const dialog = document.createElement('div');
+    dialog.className = 'selectPickerDialog';
+    dialog.setAttribute('role', 'listbox');
+
+    const title = document.createElement('div');
+    title.className = 'selectPickerTitle';
+    title.textContent = getSelectLabel(select);
+    dialog.appendChild(title);
+
+    const list = document.createElement('div');
+    list.className = 'selectPickerList';
+
+    pickerOptions = [];
+    pickerIndex = select.selectedIndex >= 0 ? select.selectedIndex : 0;
+
+    for (let i = 0; i < select.options.length; i += 1) {
+      const opt = select.options[i];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'selectPickerOption';
+      if (i === pickerIndex) {
+        btn.classList.add('is-selected');
+      }
+      btn.textContent = (i === pickerIndex ? '\u2713 ' : '') + opt.textContent;
+      ((idx) => {
+        btn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          choosePickerOption(idx);
+        });
+        btn.addEventListener('mouseenter', () => {
+          pickerIndex = idx;
+          btn.focus();
+        });
+      })(i);
+      pickerOptions.push(btn);
+      list.appendChild(btn);
+    }
+
+    const hint = document.createElement('div');
+    hint.className = 'selectPickerHint';
+    hint.textContent = 'OK: Select  |  Back: Cancel';
+
+    dialog.appendChild(list);
+    dialog.appendChild(hint);
+    backdrop.appendChild(dialog);
+    document.body.appendChild(backdrop);
+    pickerBackdrop = backdrop;
+
+    if (pickerOptions[pickerIndex]) {
+      pickerOptions[pickerIndex].focus();
+    }
+  }
+
+  function initSelectDropdowns() {
+    const selects = document.querySelectorAll('select');
+    Array.prototype.forEach.call(selects, (select) => {
+      select.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        select.focus();
+        openSelectPicker(select);
+      });
+    });
+  }
+
+  function pushBackSentinel() {
+    if (window.history && typeof window.history.pushState === 'function') {
+      window.history.pushState({ piccapNav: true }, '');
+    }
+  }
+
+  function handleBackAction() {
+    const eventTarget = document.activeElement;
+
+    // 1. Custom TV option picker overlay.
+    if (activeSelect && pickerBackdrop) {
+      closeSelectPicker(true);
+      return true;
+    }
+
+    // 2. Actively editing a text input.
+    if (isTextInput(eventTarget) && !eventTarget.readOnly) {
+      exitEditMode(eventTarget);
+      return true;
+    }
+
+    // 3. Inside a readonly log box -> return focus to the active log tab button.
+    if (eventTarget && eventTarget.nodeName === 'TEXTAREA' && eventTarget.readOnly) {
+      const logBtnMap = {
+        piccap: 'btnLogSwitchPicCap',
+        hyperion: 'btnLogSwitchHyperion',
+        hyperhdr: 'btnLogSwitchHyperHDR',
+      };
+      const activeLogBtnId = logBtnMap[window.currentLogLocation] || 'btnLogSwitchPicCap';
+      const logTarget = document.getElementById(activeLogBtnId)
+        || document.getElementById('btnLogSwitchPicCap')
+        || document.querySelector('#logsBtns button');
+      if (logTarget && isElementVisible(logTarget)) {
+        logTarget.focus();
+        return true;
+      }
+    }
+
+    // 4. Inside main content -> return focus to the active top nav tab button.
+    const nav = document.querySelector('nav');
+    const inNav = nav && eventTarget && nav.contains(eventTarget);
+    if (!inNav) {
+      const navBtn = getActiveNavButton();
+      if (navBtn && isElementVisible(navBtn)) {
+        navBtn.focus();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function handleKeyDown(e) {
     const eventTarget = document.activeElement;
     const dir = ARROW_KEY_CODE[e.keyCode];
+
+    // Handle Back/Escape in one place when keydown fires directly (e.g. desktop Escape
+    // or webOS models that forward keyCode 461 before history navigation).
+    if (e.keyCode === BACK_KEY_CODE || e.keyCode === ESCAPE_KEY_CODE) {
+      if (handleBackAction()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (e.keyCode === BACK_KEY_CODE
+        && window.webOS
+        && typeof window.webOS.platformBack === 'function') {
+        e.preventDefault();
+        window.webOS.platformBack();
+      }
+      return;
+    }
+
+    // Custom TV option picker overlay for <select> controls.
+    if (activeSelect && pickerBackdrop) {
+      if (dir === 'up') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (pickerIndex > 0) {
+          pickerIndex -= 1;
+          pickerOptions[pickerIndex].focus();
+        }
+        return;
+      }
+      if (dir === 'down') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (pickerIndex < pickerOptions.length - 1) {
+          pickerIndex += 1;
+          pickerOptions[pickerIndex].focus();
+        }
+        return;
+      }
+      if (e.keyCode === ENTER_KEY_CODE) {
+        e.preventDefault();
+        e.stopPropagation();
+        choosePickerOption(pickerIndex);
+        return;
+      }
+      // Block Left/Right from escaping the modal while open.
+      if (dir === 'left' || dir === 'right') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+
+    if (eventTarget && eventTarget.nodeName === 'SELECT' && e.keyCode === ENTER_KEY_CODE) {
+      e.preventDefault();
+      e.stopPropagation();
+      openSelectPicker(eventTarget);
+      return;
+    }
 
     // Toggle checkboxes on Enter and notify listeners (e.g. socketCheckChanged).
     if (e.keyCode === ENTER_KEY_CODE
@@ -258,13 +488,20 @@ import 'core-js';
       return;
     }
 
-    // Pressing Back/Escape inside a readonly log box returns focus to the log controls
-    // instead of triggering the webOS exit prompt.
+    // Pressing Back/Escape inside a readonly log box returns focus to the active log tab
+    // button instead of triggering the webOS exit prompt.
     if (eventTarget
       && eventTarget.nodeName === 'TEXTAREA'
       && eventTarget.readOnly
       && (e.keyCode === BACK_KEY_CODE || e.keyCode === ESCAPE_KEY_CODE)) {
-      const logTarget = document.getElementById('btnLogSwitchPicCap')
+      const logBtnMap = {
+        piccap: 'btnLogSwitchPicCap',
+        hyperion: 'btnLogSwitchHyperion',
+        hyperhdr: 'btnLogSwitchHyperHDR',
+      };
+      const activeLogBtnId = logBtnMap[window.currentLogLocation] || 'btnLogSwitchPicCap';
+      const logTarget = document.getElementById(activeLogBtnId)
+        || document.getElementById('btnLogSwitchPicCap')
         || document.querySelector('#logsBtns button');
       if (logTarget && isElementVisible(logTarget)) {
         e.preventDefault();
@@ -338,7 +575,20 @@ import 'core-js';
 
   window.addEventListener('load', () => {
     initBrowseModeInputs();
+    initSelectDropdowns();
     window.addEventListener('keydown', handleKeyDown, true);
+
+    // Push a single history sentinel so webOS Back (with disableBackHistoryAPI off)
+    // fires popstate for in-app Back navigation AND still lets external links on the
+    // About page (GitHub/Discord) navigate back cleanly to PicCap without freezing.
+    pushBackSentinel();
+    window.addEventListener('popstate', () => {
+      if (handleBackAction()) {
+        pushBackSentinel();
+      } else if (window.webOS && typeof window.webOS.platformBack === 'function') {
+        window.webOS.platformBack();
+      }
+    });
     // LG webOS fires keyboardStateChange when the system VKB opens or closes.
     // Pressing Back while the VKB is open is consumed by webOS without firing keydown/blur.
     document.addEventListener('keyboardStateChange', (e) => {
