@@ -123,8 +123,12 @@ function checkRoot() {
 }
 
 let hasHyperHDR = false;
+let lastConnected = null;
 
 function updateReceiverBadge(connected, labelOverride) {
+  if (!labelOverride) {
+    lastConnected = connected;
+  }
   const target = hasHyperHDR ? 'HyperHDR' : 'Receiver (Hyperion/HyperHDR)';
   const ids = ['txtServiceReceiver', 'txtSettingsReceiver'];
   ids.forEach((id) => {
@@ -331,7 +335,7 @@ window.serviceResetSettings = () => {
     nopowerstate: false,
     nv12: false,
   };
-  logIt(config);
+  logIt(`Default config: ${JSON.stringify(config)}`);
 
   document.getElementById('txtInfoState').innerHTML = 'Sending default settings..';
   saveSettings(config);
@@ -448,6 +452,9 @@ function detectHyperHDR() {
         if (btn && result.stdoutString && result.stdoutString.trim()) {
           hasHyperHDR = true;
           btn.style.display = 'inline-block';
+          if (lastConnected !== null) {
+            updateReceiverBadge(lastConnected);
+          }
           logIt('HyperHDR detected on TV; enabling HyperHDR log tab.');
         }
       },
@@ -546,7 +553,7 @@ window.serviceStart = () => {
   } catch (err) {
     document.getElementById('txtServiceStatus').innerHTML = `Failed: ${JSON.stringify(err)}`;
   }
-  document.getElementById('txtInfoState').innerHTML = 'Start command send';
+  document.getElementById('txtInfoState').innerHTML = 'Start command sent';
 };
 
 window.serviceStop = () => {
@@ -568,7 +575,7 @@ window.serviceStop = () => {
   } catch (err) {
     document.getElementById('txtServiceStatus').innerHTML = `Failed: ${JSON.stringify(err)}`;
   }
-  document.getElementById('txtInfoState').innerHTML = 'Stop command send';
+  document.getElementById('txtInfoState').innerHTML = 'Stop command sent';
 };
 
 window.serviceReload = () => {
@@ -607,6 +614,7 @@ window.addEventListener('load', () => {
   }, 3000);
 
   logIt('Starting status loop...');
+  getStatus();
   setInterval(() => {
     getStatus();
   }, 4000);

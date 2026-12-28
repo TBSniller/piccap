@@ -181,6 +181,10 @@ function getJSON(url, callback) {
     }
   };
 
+  xhr.onerror = function () {
+    callback(new Error('Network error'));
+  };
+
   xhr.send();
 }
 /* eslint-enable func-names */
@@ -188,6 +192,7 @@ function getJSON(url, callback) {
 function getContributors(owner, repo) {
   getJSON(`https://api.github.com/repos/${owner}/${repo}/contributors`, (err, data) => {
     if (err != null) {
+      contributorsLoaded = false;
       console.error(err);
     } else {
       const resp = data;
